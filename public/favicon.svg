@@ -1,11 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#255f47" />
-      <stop offset="100%" stop-color="#3a8364" />
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1f543e" />
+      <stop offset="100%" stop-color="#388061" />
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="url(#g)" />
-  <path d="M16 20c0-2.2 1.8-4 4-4h9c3.3 0 6 2.7 6 6v24c-1.8-1.3-4-2-6.4-2H20c-2.2 0-4-1.8-4-4V20z" fill="#ffffff" fill-opacity="0.95" />
-  <path d="M48 20c0-2.2-1.8-4-4-4h-9c-3.3 0-6 2.7-6 6v24c1.8-1.3 4-2 6.4-2H44c2.2 0 4-1.8 4-4V20z" fill="#e9f3ee" />
+  <!-- Background -->
+  <rect width="64" height="64" rx="16" fill="url(#bg)" />
+
+  <!-- Book outer cover / bottom edge -->
+  <path
+    d="M10 44.5C17 42.2 25.5 43.2 32 49.5C38.5 43.2 47 42.2 54 44.5L55 47.5C47.5 45.2 39 46.2 32 52.5C25 46.2 16.5 45.2 9 47.5L10 44.5Z"
+    fill="#bfe0cf"
+    fill-opacity="0.7"
+  />
+
+  <!-- Left open page -->
+  <path
+    d="M12 18.5C18.5 16.8 26.2 18.2 32 23.8V47.5C26 42.4 18.5 41.2 12 42.8V18.5Z"
+    fill="#ffffff"
+  />
+
+  <!-- Right open page -->
+  <path
+    d="M52 18.5C45.5 16.8 37.8 18.2 32 23.8V47.5C38 42.4 45.5 41.2 52 42.8V18.5Z"
+    fill="#eaf4ef"
+  />
+
+  <!-- Center spine crease -->
+  <path
+    d="M32 23.8V47.5"
+    stroke="#255f47"
+    stroke-width="2.4"
+    stroke-linecap="round"
+  />
+
+  <!-- Left page text lines -->
+  <path
+    d="M16.5 25.5C20 25 23.5 25.6 27 27.5M16.5 31.5C20 31 23.5 31.6 27 33.5M16.5 37.2C19.6 36.8 22.8 37.3 25.5 38.8"
+    stroke="#6aa388"
+    stroke-width="2.1"
+    stroke-linecap="round"
+  />
+
+  <!-- Right page text lines -->
+  <path
+    d="M47.5 25.5C44 25 40.5 25.6 37 27.5M47.5 31.5C44 31 40.5 31.6 37 33.5M47.5 37.2C44.4 36.8 41.2 37.3 38.5 38.8"
+    stroke="#6aa388"
+    stroke-width="2.1"
+    stroke-linecap="round"
+  />
 </svg>
