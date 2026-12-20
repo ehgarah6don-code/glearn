@@ -40,7 +40,7 @@ function CircularGauge({
           cy="37"
           r={radius}
           fill="none"
-          stroke="#e8e4dc"
+          stroke="#d4e0d7"
           strokeWidth="6.5"
         />
         <circle

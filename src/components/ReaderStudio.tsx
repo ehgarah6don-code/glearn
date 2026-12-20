@@ -249,7 +249,7 @@ export function ReaderStudio({
                   <div className="popover-options">
                     {(
                       [
-                        ['paper', '종이'],
+                        ['paper', '세이지'],
                         ['sepia', '미색'],
                         ['dark', '야간'],
                       ] as [ReaderTheme, string][]
