@@ -34,6 +34,7 @@ import {
 
 interface DrillViewProps {
   passages: Passage[];
+  defaultDifficulty?: Difficulty;
   drillHistory: DrillSessionRecord[];
   onCompleteDrill: (record: DrillSessionRecord) => void;
   onOpenPassage: (passageId: number) => void;
@@ -49,13 +50,16 @@ function formatSec(sec: number): string {
 
 export function DrillView({
   passages,
+  defaultDifficulty,
   drillHistory,
   onCompleteDrill,
   onOpenPassage,
 }: DrillViewProps) {
   // Setup options
   const [mode, setMode] = useState<DrillMode>('short');
-  const [difficulty, setDifficulty] = useState<'all' | Difficulty>('all');
+  const [difficulty, setDifficulty] = useState<'all' | Difficulty>(
+    defaultDifficulty ?? 'all',
+  );
   const [skill, setSkill] = useState<'all' | DrillSkill>('all');
   const [level, setLevel] = useState<'all' | QuestionLevel>('all');
   const [count, setCount] = useState<number>(10);

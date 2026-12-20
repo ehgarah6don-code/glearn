@@ -28,14 +28,18 @@ import {
 
 interface ReaderStudioProps {
   passage: Passage;
+  stepNumber: number;
+  totalInLevel: number;
   record?: PassageRecord;
   isBookmarked: boolean;
   settings: ReaderSettings;
   hasPrev: boolean;
   hasNext: boolean;
+  nextLevelLabel?: string | null;
   onBack: () => void;
   onPrev: () => void;
   onNext: () => void;
+  onGoNextLevel?: () => void;
   onToggleBookmark: () => void;
   onUpdateSettings: (next: ReaderSettings) => void;
   onSubmitQuiz: (answers: (number | null)[], readingSeconds: number) => void;
@@ -51,14 +55,18 @@ function formatSeconds(sec: number): string {
 
 export function ReaderStudio({
   passage,
+  stepNumber,
+  totalInLevel,
   record,
   isBookmarked,
   settings,
   hasPrev,
   hasNext,
+  nextLevelLabel,
   onBack,
   onPrev,
   onNext,
+  onGoNextLevel,
   onToggleBookmark,
   onUpdateSettings,
   onSubmitQuiz,
@@ -205,9 +213,12 @@ export function ReaderStudio({
             onClick={onBack}
           >
             <ArrowLeft size={15} />
-            <span>목록</span>
+            <span>학습 홈</span>
           </button>
-          <span className="studio-crumb">{passage.code}</span>
+          <span className="studio-crumb">
+            {DIFFICULTY_META[passage.difficulty].label} · {stepNumber} /{' '}
+            {totalInLevel}번째
+          </span>
         </div>
 
         <div className="studio-bar-right">
@@ -366,8 +377,8 @@ export function ReaderStudio({
             type="button"
             className="btn-icon"
             disabled={!hasPrev}
-            aria-label="이전 지문"
-            title="이전 지문"
+            aria-label="이전 완료 지문"
+            title="이전 순서 지문"
             onClick={onPrev}
           >
             <ChevronLeft size={16} />
@@ -375,9 +386,13 @@ export function ReaderStudio({
           <button
             type="button"
             className="btn-icon"
-            disabled={!hasNext}
-            aria-label="다음 지문"
-            title="다음 지문"
+            disabled={!hasNext || !submitted}
+            aria-label="다음 순서 지문"
+            title={
+              submitted
+                ? '다음 순서 지문으로'
+                : '현재 지문을 완료하면 다음 순서로 이동합니다'
+            }
             onClick={onNext}
           >
             <ChevronRight size={16} />
@@ -490,7 +505,7 @@ export function ReaderStudio({
           {submitted && (
             <div className="score-summary-card">
               <div>
-                <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>
+                <div style={{ fontWeight: 800, fontSize: '1.02rem' }}>
                   {score} / 3 정답{' '}
                   <span style={{ color: 'var(--brand)', fontWeight: 700 }}>
                     {score === 3
@@ -506,14 +521,35 @@ export function ReaderStudio({
                   풀이 시간 {formatSeconds(elapsed)}
                 </div>
               </div>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleRetry}
-              >
-                <RotateCcw size={13} />
-                <span>다시 풀기</span>
-              </button>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleRetry}
+                >
+                  <RotateCcw size={13} />
+                  <span>다시 풀기</span>
+                </button>
+                {hasNext ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={onNext}
+                  >
+                    <span>다음 순서 ({stepNumber + 1}/{totalInLevel})</span>
+                    <ChevronRight size={14} />
+                  </button>
+                ) : nextLevelLabel && onGoNextLevel ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={onGoNextLevel}
+                  >
+                    <span>{nextLevelLabel} 시작</span>
+                    <ChevronRight size={14} />
+                  </button>
+                ) : null}
+              </div>
             </div>
           )}
 

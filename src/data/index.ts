@@ -29,25 +29,38 @@ export const PASSAGE_MAP: Map<number, Passage> = new Map(
   PASSAGES.map((p) => [p.id, p]),
 );
 
-export const ALL_GENRES: string[] = Array.from(
-  new Set(PASSAGES.map((p) => p.genre)),
-).sort((a, b) => a.localeCompare(b, 'ko'));
+/**
+ * Deterministic balanced learning sequence per difficulty level:
+ * alternates 문학 and 비문학 so sequential study stays engaging and well-rounded.
+ */
+function buildInterleavedCourse(difficulty: Difficulty): Passage[] {
+  const inLevel = PASSAGES.filter((p) => p.difficulty === difficulty);
+  const lit = inLevel.filter((p) => p.category === '문학');
+  const nonlit = inLevel.filter((p) => p.category === '비문학');
+
+  const ordered: Passage[] = [];
+  const maxLen = Math.max(lit.length, nonlit.length);
+  for (let i = 0; i < maxLen; i++) {
+    if (i < lit.length) ordered.push(lit[i]);
+    if (i < nonlit.length) ordered.push(nonlit[i]);
+  }
+  return ordered;
+}
+
+export const COURSE_SEQUENCES: Record<Difficulty, Passage[]> = {
+  elementary: buildInterleavedCourse('elementary'),
+  middle: buildInterleavedCourse('middle'),
+  high_adult: buildInterleavedCourse('high_adult'),
+};
 
 export const DIFFICULTY_COUNTS: Record<Difficulty, number> = {
-  elementary: PASSAGES.filter((p) => p.difficulty === 'elementary').length,
-  middle: PASSAGES.filter((p) => p.difficulty === 'middle').length,
-  high_adult: PASSAGES.filter((p) => p.difficulty === 'high_adult').length,
+  elementary: COURSE_SEQUENCES.elementary.length,
+  middle: COURSE_SEQUENCES.middle.length,
+  high_adult: COURSE_SEQUENCES.high_adult.length,
 };
 
-export const CATEGORY_COUNTS = {
-  문학: PASSAGES.filter((p) => p.category === '문학').length,
-  비문학: PASSAGES.filter((p) => p.category === '비문학').length,
+export const NEXT_DIFFICULTY: Record<Difficulty, Difficulty | null> = {
+  elementary: 'middle',
+  middle: 'high_adult',
+  high_adult: null,
 };
-
-export function getDailyFeaturedPassage(): Passage {
-  const now = new Date();
-  const daySeed =
-    now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
-  const idx = daySeed % PASSAGES.length;
-  return PASSAGES[idx];
-}

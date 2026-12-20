@@ -23,7 +23,7 @@ export function Header({
         <button
           type="button"
           className="brand-btn"
-          onClick={() => onNavigate('library')}
+          onClick={() => onNavigate('home')}
         >
           <div className="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 28 28" width="20" height="20" fill="none">
@@ -37,7 +37,7 @@ export function Header({
               />
               <path
                 d="M14 10V22.2"
-                stroke="#1f5b43"
+                stroke="#3c6e57"
                 strokeWidth="1.5"
                 strokeLinecap="round"
               />
@@ -58,13 +58,11 @@ export function Header({
           <button
             type="button"
             className={`nav-tab ${
-              currentView === 'library' || currentView === 'reader'
-                ? 'active'
-                : ''
+              currentView === 'home' || currentView === 'reader' ? 'active' : ''
             }`}
-            onClick={() => onNavigate('library')}
+            onClick={() => onNavigate('home')}
           >
-            라이브러리
+            학습
           </button>
           <button
             type="button"

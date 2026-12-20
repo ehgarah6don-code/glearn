@@ -1,13 +1,19 @@
 import { useMemo, useState } from 'react';
-import { PASSAGES, PASSAGE_MAP } from './data';
+import {
+  COURSE_SEQUENCES,
+  NEXT_DIFFICULTY,
+  PASSAGES,
+  PASSAGE_MAP,
+} from './data';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { Header } from './components/Header';
-import { LibraryView } from './components/LibraryView';
+import { CourseHomeView } from './components/CourseHomeView';
 import { ReaderStudio } from './components/ReaderStudio';
 import { DrillView } from './components/DrillView';
 import { AnalyticsView } from './components/AnalyticsView';
 import { ReviewView } from './components/ReviewView';
 import {
+  DIFFICULTY_META,
   calculateStreak,
   getTodayKey,
   type AppView,
@@ -33,8 +39,12 @@ const INITIAL_READER_SETTINGS: ReaderSettings = {
 };
 
 export function App() {
-  const [view, setView] = useState<AppView>('library');
-  const [selectedPassageId, setSelectedPassageId] = useState<number>(1);
+  const [view, setView] = useState<AppView>('home');
+  const [selectedDifficulty, setSelectedDifficulty] =
+    useLocalStorage<Difficulty>('glearn_selected_level_v1', 'middle');
+  const [selectedPassageId, setSelectedPassageId] = useState<number>(
+    COURSE_SEQUENCES.middle[0].id,
+  );
   const [userState, setUserState] = useLocalStorage<UserState>(
     'glearn_user_state_v1',
     INITIAL_USER_STATE,
@@ -70,18 +80,12 @@ export function App() {
   );
 
   const handleOpenPassage = (passageId: number) => {
+    const p = PASSAGE_MAP.get(passageId);
+    if (p) {
+      setSelectedDifficulty(p.difficulty);
+    }
     setSelectedPassageId(passageId);
     setView('reader');
-  };
-
-  const handleStartRandom = (difficulty?: Difficulty) => {
-    const pool = PASSAGES.filter(
-      (p) => !difficulty || p.difficulty === difficulty,
-    );
-    const unsolved = pool.filter((p) => !userState.records[p.id]?.submitted);
-    const candidates = unsolved.length > 0 ? unsolved : pool;
-    const pick = candidates[Math.floor(Math.random() * candidates.length)];
-    if (pick) handleOpenPassage(pick.id);
   };
 
   const handleToggleBookmark = (passageId: number) => {
@@ -197,8 +201,14 @@ export function App() {
     });
   };
 
-  const currentPassage = PASSAGE_MAP.get(selectedPassageId) ?? PASSAGES[0];
-  const currentIndex = PASSAGES.findIndex((p) => p.id === currentPassage.id);
+  const currentPassage =
+    PASSAGE_MAP.get(selectedPassageId) ?? COURSE_SEQUENCES[selectedDifficulty][0];
+  const levelSequence = COURSE_SEQUENCES[currentPassage.difficulty];
+  const stepIndex = Math.max(
+    0,
+    levelSequence.findIndex((p) => p.id === currentPassage.id),
+  );
+  const nextDifficulty = NEXT_DIFFICULTY[currentPassage.difficulty];
 
   return (
     <div className="app-shell">
@@ -212,34 +222,51 @@ export function App() {
       />
 
       <main className="main-content">
-        {view === 'library' && (
-          <LibraryView
-            passages={PASSAGES}
+        {view === 'home' && (
+          <CourseHomeView
+            selectedDifficulty={selectedDifficulty}
             userState={userState}
-            onSelectPassage={handleOpenPassage}
-            onToggleBookmark={handleToggleBookmark}
-            onStartRandom={handleStartRandom}
-            onGoDrill={() => setView('drill')}
+            onSelectDifficulty={setSelectedDifficulty}
+            onStartPassage={handleOpenPassage}
+            onGoDrill={(d) => {
+              setSelectedDifficulty(d);
+              setView('drill');
+            }}
           />
         )}
 
         {view === 'reader' && currentPassage && (
           <ReaderStudio
             passage={currentPassage}
+            stepNumber={stepIndex + 1}
+            totalInLevel={levelSequence.length}
             record={userState.records[currentPassage.id]}
             isBookmarked={userState.bookmarks.includes(currentPassage.id)}
             settings={readerSettings}
-            hasPrev={currentIndex > 0}
-            hasNext={currentIndex < PASSAGES.length - 1}
-            onBack={() => setView('library')}
+            hasPrev={stepIndex > 0}
+            hasNext={stepIndex < levelSequence.length - 1}
+            nextLevelLabel={
+              nextDifficulty ? `${DIFFICULTY_META[nextDifficulty].label} 코스` : null
+            }
+            onBack={() => setView('home')}
             onPrev={() => {
-              if (currentIndex > 0) {
-                setSelectedPassageId(PASSAGES[currentIndex - 1].id);
+              if (stepIndex > 0) {
+                setSelectedPassageId(levelSequence[stepIndex - 1].id);
               }
             }}
             onNext={() => {
-              if (currentIndex < PASSAGES.length - 1) {
-                setSelectedPassageId(PASSAGES[currentIndex + 1].id);
+              if (stepIndex < levelSequence.length - 1) {
+                setSelectedPassageId(levelSequence[stepIndex + 1].id);
+              }
+            }}
+            onGoNextLevel={() => {
+              if (nextDifficulty) {
+                setSelectedDifficulty(nextDifficulty);
+                const nextSeq = COURSE_SEQUENCES[nextDifficulty];
+                const firstUnsolved =
+                  nextSeq.find((p) => !userState.records[p.id]?.submitted) ??
+                  nextSeq[0];
+                setSelectedPassageId(firstUnsolved.id);
               }
             }}
             onToggleBookmark={() => handleToggleBookmark(currentPassage.id)}
@@ -256,7 +283,9 @@ export function App() {
 
         {view === 'drill' && (
           <DrillView
+            key={selectedDifficulty}
             passages={PASSAGES}
+            defaultDifficulty={selectedDifficulty}
             drillHistory={userState.drillHistory ?? []}
             onCompleteDrill={handleCompleteDrill}
             onOpenPassage={handleOpenPassage}
@@ -285,9 +314,9 @@ export function App() {
       <footer className="site-footer">
         <div className="container footer-inner">
           <span>
-            <strong>글Learn</strong> · 디지털 문해력 훈련
+            <strong>글Learn</strong> · 수준별 순차 문해력 학습
           </span>
-          <span>100편 지문 · 300 문항 · 60 단문 드릴</span>
+          <span>초등 이하 33 · 중등 33 · 고등~성인 34 · 단문 드릴 60</span>
         </div>
       </footer>
     </div>

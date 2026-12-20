@@ -96,7 +96,7 @@ export interface ReaderSettings {
   instantFeedback: boolean;
 }
 
-export type AppView = 'library' | 'reader' | 'drill' | 'analytics' | 'review';
+export type AppView = 'home' | 'reader' | 'drill' | 'analytics' | 'review';
 
 export const DIFFICULTY_META: Record<
   Difficulty,
