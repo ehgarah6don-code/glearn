@@ -1,14 +1,5 @@
 import { useMemo } from 'react';
-import {
-  Award,
-  BarChart3,
-  BookOpen,
-  Download,
-  Gauge,
-  Layers,
-  Target,
-  Trash2,
-} from 'lucide-react';
+import { Download, Trash2 } from 'lucide-react';
 import {
   DIFFICULTY_META,
   LEVEL_META,
@@ -37,40 +28,40 @@ function CircularGauge({
   title: string;
   sub: string;
 }) {
-  const radius = 32;
+  const radius = 29;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (percent / 100) * circumference;
 
   return (
     <div className="gauge-item">
-      <svg className="gauge-svg" viewBox="0 0 80 80">
+      <svg className="gauge-svg" viewBox="0 0 74 74">
         <circle
-          cx="40"
-          cy="40"
+          cx="37"
+          cy="37"
           r={radius}
           fill="none"
-          stroke="#e8e2d6"
-          strokeWidth="8"
+          stroke="#e8e4dc"
+          strokeWidth="6.5"
         />
         <circle
-          cx="40"
-          cy="40"
+          cx="37"
+          cy="37"
           r={radius}
           fill="none"
           stroke={color}
-          strokeWidth="8"
+          strokeWidth="6.5"
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
-          transform="rotate(-90 40 40)"
+          transform="rotate(-90 37 37)"
         />
         <text
-          x="40"
-          y="44"
+          x="37"
+          y="41"
           textAnchor="middle"
-          fontSize="15"
+          fontSize="14"
           fontWeight="800"
-          fill="#1e242b"
+          fill="#191d21"
         >
           {percent}%
         </text>
@@ -87,6 +78,8 @@ export function AnalyticsView({
   onResetProgress,
   onSelectPassage,
 }: AnalyticsViewProps) {
+  const drillHistory = userState.drillHistory ?? [];
+
   const stats = useMemo(() => {
     let completed = 0;
     let totalCorrect = 0;
@@ -117,29 +110,15 @@ export function AnalyticsView({
       비문학: { total: 0, done: 0, correct: 0, answered: 0 },
     };
 
-    const genreMap = new Map<
-      string,
-      { total: number; done: number; correct: number; answered: number }
-    >();
-
     for (const p of passages) {
       byDifficulty[p.difficulty].total++;
       byCategory[p.category].total++;
-      const gStat = genreMap.get(p.genre) ?? {
-        total: 0,
-        done: 0,
-        correct: 0,
-        answered: 0,
-      };
-      gStat.total++;
 
       const rec = userState.records[p.id];
       if (rec?.submitted) {
         completed++;
         byDifficulty[p.difficulty].done++;
         byCategory[p.category].done++;
-        gStat.done++;
-
         totalChars += getPassageCharCount(p);
         totalSeconds += rec.readingSeconds || 0;
 
@@ -150,20 +129,15 @@ export function AnalyticsView({
             byDifficulty[p.difficulty].answered++;
             byCategory[p.category].answered++;
             byLevel[q.level].answered++;
-            gStat.answered++;
-
             if (ans === q.answerIndex) {
               totalCorrect++;
               byDifficulty[p.difficulty].correct++;
               byCategory[p.category].correct++;
               byLevel[q.level].correct++;
-              gStat.correct++;
             }
           }
         });
       }
-
-      genreMap.set(p.genre, gStat);
     }
 
     const avgAccuracy =
@@ -171,10 +145,10 @@ export function AnalyticsView({
     const avgCpm =
       totalSeconds >= 10 ? Math.round((totalChars / totalSeconds) * 60) : 0;
 
-    const topGenres = Array.from(genreMap.entries())
-      .filter(([, s]) => s.done > 0)
-      .sort((a, b) => b[1].done - a[1].done)
-      .slice(0, 8);
+    const drillAnswered = drillHistory.reduce((s, d) => s + d.total, 0);
+    const drillCorrect = drillHistory.reduce((s, d) => s + d.correct, 0);
+    const drillAcc =
+      drillAnswered > 0 ? Math.round((drillCorrect / drillAnswered) * 100) : 0;
 
     return {
       completed,
@@ -184,19 +158,30 @@ export function AnalyticsView({
       byDifficulty,
       byLevel,
       byCategory,
-      topGenres,
+      drillSessions: drillHistory.length,
+      drillAnswered,
+      drillAcc,
     };
-  }, [passages, userState.records]);
+  }, [passages, userState.records, drillHistory]);
 
   const pct = (c: number, t: number) => (t > 0 ? Math.round((c / t) * 100) : 0);
 
-  const basicAcc = pct(stats.byLevel['기초'].correct, stats.byLevel['기초'].answered);
-  const coreAcc = pct(stats.byLevel['핵심'].correct, stats.byLevel['핵심'].answered);
-  const advAcc = pct(stats.byLevel['심화'].correct, stats.byLevel['심화'].answered);
+  const basicAcc = pct(
+    stats.byLevel['기초'].correct,
+    stats.byLevel['기초'].answered,
+  );
+  const coreAcc = pct(
+    stats.byLevel['핵심'].correct,
+    stats.byLevel['핵심'].answered,
+  );
+  const advAcc = pct(
+    stats.byLevel['심화'].correct,
+    stats.byLevel['심화'].answered,
+  );
 
-  const literacyAdvice = useMemo(() => {
+  const advice = useMemo(() => {
     if (stats.completed === 0) {
-      return '아직 완료한 지문이 없습니다. 관심 있는 주제의 지문 1편부터 천천히 정독하며 문해력 진단을 시작해 보세요!';
+      return '지문 1편을 완료하거나 드릴을 1회 진행하면 문해력 진단 리포트가 채워집니다.';
     }
     const entries: [QuestionLevel, number][] = [
       ['기초', basicAcc],
@@ -204,17 +189,16 @@ export function AnalyticsView({
       ['심화', advAcc],
     ];
     entries.sort((a, b) => a[1] - b[1]);
-    const weakest = entries[0][0];
     if (entries[0][1] >= 85) {
-      return '기초·핵심·심화 모든 영역에서 뛰어난 독해력을 보이고 있습니다! 한 단계 높은 난이도나 평소에 잘 읽지 않던 낯선 분야의 지문에 도전해 보세요.';
+      return '기초·핵심·심화 모두 균형 있게 높은 독해력을 보이고 있습니다. 한 단계 높은 난이도나 낯선 분야에 도전해 보세요.';
     }
-    if (weakest === '기초') {
-      return '세부 정보와 어휘를 확인하는 [기초] 문항의 정답률을 높여 보세요. 지문을 읽을 때 핵심 개념이 나오는 문단을 클릭해 형광펜으로 표시하는 습관이 큰 도움이 됩니다.';
+    if (entries[0][0] === '기초') {
+      return '사실 확인을 묻는 [기초] 문항을 보완해 보세요. 핵심 어휘와 세부 조건이 나온 문단을 클릭해 형광펜으로 표시하며 읽으면 도움이 됩니다.';
     }
-    if (weakest === '핵심') {
-      return '글의 구조와 인과관계를 파악하는 [핵심] 문항을 집중 보완해 보세요. 각 문단의 중심 문장을 한 줄 메모에 요약해 보는 연습이 효과적입니다.';
+    if (entries[0][0] === '핵심') {
+      return '글의 구조와 인과관계를 파악하는 [핵심] 문항을 집중 훈련해 보세요. 단문 드릴의 ‘핵심·요약’ 유형을 병행하면 효과적입니다.';
     }
-    return '<보기> 상황 적용과 비판적 사고를 요구하는 [심화] 문항에서 도약할 여지가 있습니다. 오답노트에서 근거 문단과 해설을 비교하며 원리를 새로운 사례에 적용해 보세요.';
+    return '<보기> 적용과 비판적 추론을 요구하는 [심화] 문항에서 성장 여지가 큽니다. 드릴 메뉴에서 ‘심화 문항’만 집중 풀이해 보세요.';
   }, [stats.completed, basicAcc, coreAcc, advAcc]);
 
   const handleExport = () => {
@@ -235,16 +219,16 @@ export function AnalyticsView({
       .sort((a, b) =>
         (b.completedAt ?? '').localeCompare(a.completedAt ?? ''),
       )
-      .slice(0, 6);
+      .slice(0, 5);
   }, [userState.records]);
 
   return (
     <div className="container">
       <div className="page-header">
         <div>
-          <h1 className="page-title">나의 문해력 리포트</h1>
+          <h1 className="page-title">문해력 리포트</h1>
           <p className="page-subtitle">
-            난이도별 성취도와 기초·핵심·심화 사고력 균형을 한눈에 점검해 보세요.
+            지문 독해 성취도와 드릴 훈련 기록을 간결하게 확인하세요.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -253,8 +237,8 @@ export function AnalyticsView({
             className="btn btn-secondary btn-sm"
             onClick={handleExport}
           >
-            <Download size={15} />
-            학습 기록 내보내기
+            <Download size={14} />
+            <span>기록 백업</span>
           </button>
           <button
             type="button"
@@ -263,132 +247,99 @@ export function AnalyticsView({
             onClick={() => {
               if (
                 window.confirm(
-                  '모든 풀이 기록, 북마크, 메모를 초기화할까요? 이 작업은 되돌릴 수 없습니다.',
+                  '모든 풀이 기록, 드릴 기록, 북마크, 메모를 초기화할까요?',
                 )
               ) {
                 onResetProgress();
               }
             }}
           >
-            <Trash2 size={15} />
-            기록 초기화
+            <Trash2 size={14} />
+            <span>초기화</span>
           </button>
         </div>
       </div>
 
-      {/* KPI Strip */}
-      <div className="stats-strip">
-        <div className="stat-tile">
-          <div className="stat-icon" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}>
-            <Award size={21} />
-          </div>
-          <div>
-            <div className="stat-label">전체 진도율</div>
-            <div className="stat-value">
-              {pct(stats.completed, passages.length)}%
-              <span className="stat-sub">
-                ({stats.completed}/{passages.length})
-              </span>
-            </div>
+      <div className="kpi-grid">
+        <div className="kpi-card">
+          <div className="kpi-label">지문 완료</div>
+          <div className="kpi-value">
+            {stats.completed}
+            <span className="kpi-sub">/ {passages.length}편</span>
           </div>
         </div>
-        <div className="stat-tile">
-          <div className="stat-icon" style={{ background: 'var(--indigo-soft)', color: 'var(--indigo)' }}>
-            <Target size={21} />
-          </div>
-          <div>
-            <div className="stat-label">전체 정답률</div>
-            <div className="stat-value">{stats.avgAccuracy}%</div>
+        <div className="kpi-card">
+          <div className="kpi-label">지문 정답률</div>
+          <div className="kpi-value">
+            {stats.completed > 0 ? `${stats.avgAccuracy}%` : '-'}
           </div>
         </div>
-        <div className="stat-tile">
-          <div className="stat-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-            <BookOpen size={21} />
-          </div>
-          <div>
-            <div className="stat-label">누적 정독 글자 수</div>
-            <div className="stat-value">
-              {stats.totalChars.toLocaleString()}
-              <span className="stat-sub">자</span>
-            </div>
+        <div className="kpi-card">
+          <div className="kpi-label">드릴 훈련</div>
+          <div className="kpi-value">
+            {stats.drillSessions}회
+            <span className="kpi-sub">
+              {stats.drillAnswered > 0 ? `정답률 ${stats.drillAcc}%` : '0문항'}
+            </span>
           </div>
         </div>
-        <div className="stat-tile">
-          <div className="stat-icon" style={{ background: 'var(--amber-soft)', color: 'var(--amber)' }}>
-            <Gauge size={21} />
-          </div>
-          <div>
-            <div className="stat-label">평균 정독 속도</div>
-            <div className="stat-value">
-              {stats.avgCpm > 0 ? `${stats.avgCpm}` : '-'}
-              <span className="stat-sub">자/분</span>
-            </div>
+        <div className="kpi-card">
+          <div className="kpi-label">누적 정독량</div>
+          <div className="kpi-value">
+            {stats.totalChars.toLocaleString()}
+            <span className="kpi-sub">
+              자{stats.avgCpm > 0 ? ` · ${stats.avgCpm}자/분` : ''}
+            </span>
           </div>
         </div>
       </div>
 
       <div className="analytics-grid">
-        {/* 3-Tier Cognitive Diagnosis */}
         <section className="panel-card">
-          <h2 className="panel-title">
-            <Layers size={18} color="var(--brand)" />
-            <span>3단계 사고력 진단 (기초 · 핵심 · 심화)</span>
-          </h2>
+          <h2 className="panel-title">3단계 사고력 진단</h2>
           <div className="gauges-row">
             <CircularGauge
               percent={basicAcc}
-              color="#25804b"
+              color="#1f5b43"
               title="기초"
               sub={`${LEVEL_META['기초'].subtitle} (${stats.byLevel['기초'].correct}/${stats.byLevel['기초'].answered})`}
             />
             <CircularGauge
               percent={coreAcc}
-              color="#2c63b8"
+              color="#2f6690"
               title="핵심"
               sub={`${LEVEL_META['핵심'].subtitle} (${stats.byLevel['핵심'].correct}/${stats.byLevel['핵심'].answered})`}
             />
             <CircularGauge
               percent={advAcc}
-              color="#c8533b"
+              color="#9b5a3c"
               title="심화"
               sub={`${LEVEL_META['심화'].subtitle} (${stats.byLevel['심화'].correct}/${stats.byLevel['심화'].answered})`}
             />
           </div>
-          <div className="advice-box">
-            <strong>맞춤 문해력 코멘트:</strong> {literacyAdvice}
-          </div>
+          <div className="advice-box">{advice}</div>
         </section>
 
-        {/* Difficulty Breakdown */}
         <section className="panel-card">
-          <h2 className="panel-title">
-            <BarChart3 size={18} color="var(--brand)" />
-            <span>난이도별 진도 및 정답률</span>
-          </h2>
+          <h2 className="panel-title">난이도 및 영역별 진도</h2>
           {(['elementary', 'middle', 'high_adult'] as Difficulty[]).map((d) => {
             const s = stats.byDifficulty[d];
-            const progressPct = pct(s.done, s.total);
-            const acc = pct(s.correct, s.answered);
             return (
               <div key={d} className="progress-row">
                 <div className="progress-row-head">
                   <span>
-                    <span
-                      className={`badge ${DIFFICULTY_META[d].badgeClass}`}
-                      style={{ marginRight: 8 }}
-                    >
-                      {DIFFICULTY_META[d].label}
-                    </span>
-                    {s.done} / {s.total}편 완료
+                    {DIFFICULTY_META[d].label} ({s.done}/{s.total})
                   </span>
                   <span style={{ color: 'var(--ink-muted)' }}>
-                    정답률 {s.answered > 0 ? `${acc}%` : '-'}
+                    {s.answered > 0
+                      ? `정답률 ${pct(s.correct, s.answered)}%`
+                      : '-'}
                   </span>
                 </div>
                 <div className="progress-track">
                   <div
                     className="progress-fill"
-                    style={{ width: `${progressPct}%` }}
+                    style={{ width: `${pct(s.done, s.total)}%` }}
                   />
                 </div>
               </div>
@@ -397,42 +348,29 @@ export function AnalyticsView({
 
           <div
             style={{
-              marginTop: 22,
-              paddingTop: 18,
+              marginTop: 18,
+              paddingTop: 16,
               borderTop: '1px solid var(--border)',
             }}
           >
-            <h3
-              style={{
-                margin: '0 0 12px',
-                fontSize: '0.92rem',
-                fontWeight: 800,
-              }}
-            >
-              문학 vs 비문학 균형
-            </h3>
             {(['문학', '비문학'] as const).map((cat) => {
               const s = stats.byCategory[cat];
-              const progressPct = pct(s.done, s.total);
-              const acc = pct(s.correct, s.answered);
               return (
                 <div key={cat} className="progress-row">
                   <div className="progress-row-head">
                     <span>
-                      {cat} ({s.done}/{s.total}편)
+                      {cat} ({s.done}/{s.total})
                     </span>
                     <span style={{ color: 'var(--ink-muted)' }}>
-                      정답률 {s.answered > 0 ? `${acc}%` : '-'}
+                      {s.answered > 0
+                        ? `정답률 ${pct(s.correct, s.answered)}%`
+                        : '-'}
                     </span>
                   </div>
                   <div className="progress-track">
                     <div
                       className="progress-fill"
-                      style={{
-                        width: `${progressPct}%`,
-                        background:
-                          cat === '문학' ? 'var(--accent)' : 'var(--brand)',
-                      }}
+                      style={{ width: `${pct(s.done, s.total)}%` }}
                     />
                   </div>
                 </div>
@@ -441,48 +379,14 @@ export function AnalyticsView({
           </div>
         </section>
 
-        {/* Genre Mastery */}
         <section className="panel-card">
-          <h2 className="panel-title">
-            <BookOpen size={18} color="var(--brand)" />
-            <span>분야별 학습 현황</span>
-          </h2>
-          {stats.topGenres.length === 0 ? (
-            <p style={{ color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
-              지문을 1편 이상 풀면 분야별 정답률이 이곳에 기록됩니다.
-            </p>
-          ) : (
-            stats.topGenres.map(([g, s]) => (
-              <div key={g} className="progress-row">
-                <div className="progress-row-head">
-                  <span>
-                    {g} ({s.done}/{s.total}편)
-                  </span>
-                  <span>정답률 {pct(s.correct, s.answered)}%</span>
-                </div>
-                <div className="progress-track">
-                  <div
-                    className="progress-fill"
-                    style={{ width: `${pct(s.correct, s.answered)}%` }}
-                  />
-                </div>
-              </div>
-            ))
-          )}
-        </section>
-
-        {/* Recent Activity */}
-        <section className="panel-card">
-          <h2 className="panel-title">
-            <Award size={18} color="var(--brand)" />
-            <span>최근 완료한 지문</span>
-          </h2>
+          <h2 className="panel-title">최근 완료한 지문</h2>
           {recentCompleted.length === 0 ? (
-            <p style={{ color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
-              최근 완료 기록이 아직 없습니다.
+            <p style={{ color: 'var(--ink-muted)', fontSize: '0.88rem', margin: 0 }}>
+              아직 완료한 지문이 없습니다.
             </p>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {recentCompleted.map((rec) => {
                 const p = passages.find((item) => item.id === rec.passageId);
                 if (!p) return null;
@@ -497,8 +401,8 @@ export function AnalyticsView({
                       justifyContent: 'space-between',
                       gap: 10,
                       textAlign: 'left',
-                      padding: '12px 14px',
-                      borderRadius: 10,
+                      padding: '10px 12px',
+                      borderRadius: 9,
                       border: '1px solid var(--border)',
                       background: 'var(--bg)',
                     }}
@@ -508,24 +412,69 @@ export function AnalyticsView({
                         style={{
                           fontSize: '0.74rem',
                           color: 'var(--ink-muted)',
-                          fontWeight: 600,
                         }}
                       >
-                        {p.code} · {DIFFICULTY_META[p.difficulty].label} ·{' '}
-                        {p.genre}
+                        {DIFFICULTY_META[p.difficulty].label} · {p.genre}
                       </div>
-                      <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>
                         {p.title}
                       </div>
                     </div>
                     <span
-                      className={`badge ${
-                        rec.lastScore === 3 ? 'level-basic' : 'badge-lit'
+                      className={`tag ${
+                        rec.lastScore === 3 ? 'tag-ok' : 'tag-brand'
                       }`}
                     >
                       {rec.lastScore} / 3
                     </span>
                   </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section className="panel-card">
+          <h2 className="panel-title">최근 드릴 기록</h2>
+          {drillHistory.length === 0 ? (
+            <p style={{ color: 'var(--ink-muted)', fontSize: '0.88rem', margin: 0 }}>
+              아직 완료한 드릴 세션이 없습니다.
+            </p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {drillHistory.slice(0, 5).map((rec) => {
+                const acc = Math.round((rec.correct / rec.total) * 100);
+                return (
+                  <div
+                    key={rec.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '10px 12px',
+                      borderRadius: 9,
+                      border: '1px solid var(--border)',
+                      background: 'var(--bg)',
+                      fontSize: '0.84rem',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700 }}>{rec.label}</div>
+                      <div
+                        style={{
+                          fontSize: '0.74rem',
+                          color: 'var(--ink-muted)',
+                        }}
+                      >
+                        최대 {rec.maxCombo}연속 정답
+                      </div>
+                    </div>
+                    <span
+                      className={`tag ${acc >= 80 ? 'tag-ok' : 'tag-brand'}`}
+                    >
+                      {rec.correct}/{rec.total} ({acc}%)
+                    </span>
+                  </div>
                 );
               })}
             </div>

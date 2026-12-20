@@ -29,6 +29,11 @@ export default defineConfig({
             './src/data/passages/batch_09.json',
             './src/data/passages/batch_10.json',
           ],
+          drills: [
+            './src/data/drills/drills_elementary.json',
+            './src/data/drills/drills_middle.json',
+            './src/data/drills/drills_high.json',
+          ],
         },
       },
     },

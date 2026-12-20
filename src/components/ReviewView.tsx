@@ -1,15 +1,8 @@
 import { useMemo, useState } from 'react';
-import {
-  ArrowRight,
-  Bookmark,
-  CheckCircle2,
-  StickyNote,
-  XCircle,
-} from 'lucide-react';
+import { ArrowRight, StickyNote } from 'lucide-react';
 import {
   CHOICE_MARKERS,
   DIFFICULTY_META,
-  LEVEL_META,
   formatContextBox,
   type Passage,
   type Question,
@@ -70,63 +63,56 @@ export function ReviewView({
   }, [passages, userState]);
 
   return (
-    <div className="container">
+    <div className="container-narrow">
       <div className="page-header">
         <div>
-          <h1 className="page-title">오답노트 & 북마크 복습함</h1>
+          <h1 className="page-title">복습함</h1>
           <p className="page-subtitle">
-            틀렸던 문항의 해설을 다시 읽고, 표시해 둔 지문과 생각 메모를
-            복습하세요.
+            틀린 문항과 저장해 둔 지문·메모를 한곳에서 다시 확인하세요.
           </p>
         </div>
-      </div>
 
-      <div className="review-tabs" role="tablist">
-        <button
-          type="button"
-          className={`nav-tab ${tab === 'wrong' ? 'active' : ''}`}
-          onClick={() => setTab('wrong')}
-        >
-          <XCircle size={16} />
-          <span>오답노트 ({wrongItems.length})</span>
-        </button>
-        <button
-          type="button"
-          className={`nav-tab ${tab === 'bookmarks' ? 'active' : ''}`}
-          onClick={() => setTab('bookmarks')}
-        >
-          <Bookmark size={16} />
-          <span>북마크 · 메모 ({savedPassages.length})</span>
-        </button>
+        <div className="segmented" role="tablist">
+          <button
+            type="button"
+            className={`seg-btn ${tab === 'wrong' ? 'active' : ''}`}
+            onClick={() => setTab('wrong')}
+          >
+            오답노트 <span className="seg-count">{wrongItems.length}</span>
+          </button>
+          <button
+            type="button"
+            className={`seg-btn ${tab === 'bookmarks' ? 'active' : ''}`}
+            onClick={() => setTab('bookmarks')}
+          >
+            북마크·메모 <span className="seg-count">{savedPassages.length}</span>
+          </button>
+        </div>
       </div>
 
       {tab === 'wrong' ? (
         <>
-          <div className="pill-group" style={{ marginBottom: 16 }}>
+          <div className="text-toggle-group" style={{ marginBottom: 16 }}>
             {(['all', '기초', '핵심', '심화'] as const).map((lv) => (
               <button
                 key={lv}
                 type="button"
-                className={`filter-pill ${levelFilter === lv ? 'active' : ''}`}
+                className={`text-toggle ${levelFilter === lv ? 'active' : ''}`}
                 onClick={() => setLevelFilter(lv)}
               >
-                {lv === 'all' ? '전체 단계' : `${lv} 문항`}
+                {lv === 'all' ? '전체 단계' : lv}
               </button>
             ))}
           </div>
 
           {filteredWrong.length === 0 ? (
             <div className="empty-state">
-              <CheckCircle2 size={38} color="var(--brand)" strokeWidth={1.6} />
               <h3>
                 {wrongItems.length === 0
-                  ? '현재 오답노트가 비어 있습니다!'
-                  : '선택한 단계에 오답이 없습니다.'}
+                  ? '오답노트가 비어 있습니다'
+                  : '해당 단계에 오답이 없습니다'}
               </h3>
-              <p>
-                문제를 풀다 틀린 문항이 생기면 자동으로 이곳에 모여 집중 복습할
-                수 있습니다.
-              </p>
+              <p>지문 풀이에서 틀린 문항이 생기면 자동으로 이곳에 정리됩니다.</p>
             </div>
           ) : (
             <div className="review-list">
@@ -135,39 +121,28 @@ export function ReviewView({
                   <div
                     style={{
                       display: 'flex',
-                      flexWrap: 'wrap',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: 10,
                       marginBottom: 10,
                     }}
                   >
-                    <div className="card-badges">
-                      <span
-                        className={`badge ${
-                          DIFFICULTY_META[passage.difficulty].badgeClass
-                        }`}
-                      >
-                        {DIFFICULTY_META[passage.difficulty].label}
-                      </span>
-                      <span
-                        className={`badge ${
-                          LEVEL_META[question.level].badgeClass
-                        }`}
-                      >
-                        {question.level} · {LEVEL_META[question.level].subtitle}
-                      </span>
-                      <span className="badge badge-genre">
-                        {passage.code} {passage.title}
-                      </span>
-                    </div>
+                    <span
+                      style={{
+                        fontSize: '0.78rem',
+                        color: 'var(--ink-muted)',
+                      }}
+                    >
+                      {DIFFICULTY_META[passage.difficulty].label} ·{' '}
+                      {question.level} · {passage.title}
+                    </span>
                     <button
                       type="button"
-                      className="btn btn-primary btn-sm"
+                      className="btn btn-secondary btn-sm"
                       onClick={() => onSelectPassage(passage.id)}
                     >
-                      <span>지문으로 가서 다시 풀기</span>
-                      <ArrowRight size={14} />
+                      <span>다시 풀기</span>
+                      <ArrowRight size={13} />
                     </button>
                   </div>
 
@@ -184,40 +159,28 @@ export function ReviewView({
 
                   <div
                     style={{
-                      display: 'grid',
-                      gap: 8,
-                      fontSize: '0.86rem',
+                      fontSize: '0.84rem',
+                      color: 'var(--danger)',
+                      marginBottom: 4,
+                    }}
+                  >
+                    내 답: {CHOICE_MARKERS[userAnswer]}{' '}
+                    {question.choices[userAnswer]}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '0.84rem',
+                      color: 'var(--ok)',
+                      fontWeight: 600,
                       marginBottom: 12,
                     }}
                   >
-                    <div
-                      style={{
-                        padding: '9px 12px',
-                        borderRadius: 8,
-                        background: 'var(--danger-soft)',
-                        color: '#9e2626',
-                      }}
-                    >
-                      <strong>내가 고른 답:</strong>{' '}
-                      {CHOICE_MARKERS[userAnswer]}{' '}
-                      {question.choices[userAnswer]}
-                    </div>
-                    <div
-                      style={{
-                        padding: '9px 12px',
-                        borderRadius: 8,
-                        background: '#e6f4ea',
-                        color: '#14522d',
-                      }}
-                    >
-                      <strong>정답:</strong>{' '}
-                      {CHOICE_MARKERS[question.answerIndex]}{' '}
-                      {question.choices[question.answerIndex]}
-                    </div>
+                    정답: {CHOICE_MARKERS[question.answerIndex]}{' '}
+                    {question.choices[question.answerIndex]}
                   </div>
 
                   <div className="explanation-box" style={{ marginTop: 0 }}>
-                    <strong>해설:</strong> {question.explanation}
+                    {question.explanation}
                   </div>
                 </article>
               ))}
@@ -226,12 +189,8 @@ export function ReviewView({
         </>
       ) : savedPassages.length === 0 ? (
         <div className="empty-state">
-          <Bookmark size={38} strokeWidth={1.6} />
           <h3>저장된 북마크나 메모가 없습니다</h3>
-          <p>
-            마음에 드는 지문을 북마크하거나, 읽으면서 형광펜과 한 줄 메모를
-            남겨 보세요.
-          </p>
+          <p>지문을 읽으며 북마크, 형광펜, 한 줄 메모를 남겨 보세요.</p>
         </div>
       ) : (
         <div className="review-list">
@@ -243,77 +202,64 @@ export function ReviewView({
                 <div
                   style={{
                     display: 'flex',
-                    flexWrap: 'wrap',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: 10,
-                    marginBottom: 8,
+                    marginBottom: 6,
                   }}
                 >
-                  <div className="card-badges">
-                    <span
-                      className={`badge ${
-                        DIFFICULTY_META[p.difficulty].badgeClass
-                      }`}
-                    >
-                      {DIFFICULTY_META[p.difficulty].label}
-                    </span>
-                    <span
-                      className={`badge ${
-                        p.category === '문학' ? 'badge-lit' : 'badge-nonlit'
-                      }`}
-                    >
-                      {p.category}
-                    </span>
-                    <span className="badge badge-genre">{p.genre}</span>
-                    {rec?.highlightedParagraphs?.length ? (
-                      <span className="badge" style={{ background: 'var(--amber-soft)', color: '#8f600b' }}>
-                        형광펜 {rec.highlightedParagraphs.length}문단
-                      </span>
-                    ) : null}
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <span
+                    style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}
+                  >
+                    {DIFFICULTY_META[p.difficulty].label} · {p.category} ·{' '}
+                    {p.genre}
+                    {rec?.highlightedParagraphs?.length
+                      ? ` · 형광펜 ${rec.highlightedParagraphs.length}문단`
+                      : ''}
+                  </span>
+                  <div style={{ display: 'flex', gap: 6 }}>
                     {isBm && (
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
                         onClick={() => onToggleBookmark(p.id)}
                       >
-                        북마크 해제
+                        해제
                       </button>
                     )}
                     <button
                       type="button"
-                      className="btn btn-primary btn-sm"
+                      className="btn btn-secondary btn-sm"
                       onClick={() => onSelectPassage(p.id)}
                     >
-                      <span>지문 열기</span>
-                      <ArrowRight size={14} />
+                      <span>열기</span>
+                      <ArrowRight size={13} />
                     </button>
                   </div>
                 </div>
 
-                <h3 className="card-title" style={{ marginBottom: 6 }}>
-                  {p.code}. {p.title}
-                </h3>
+                <h3 className="card-title">{p.title}</h3>
 
                 {rec?.memo?.trim() && (
                   <div
                     style={{
                       marginTop: 10,
-                      padding: '10px 14px',
-                      borderRadius: 10,
+                      padding: '10px 12px',
+                      borderRadius: 9,
                       background: 'var(--bg)',
-                      border: '1px solid var(--border)',
-                      fontSize: '0.86rem',
+                      fontSize: '0.85rem',
                       display: 'flex',
                       gap: 8,
                       alignItems: 'flex-start',
                     }}
                   >
                     <StickyNote
-                      size={15}
-                      style={{ flexShrink: 0, marginTop: 3, color: 'var(--brand)' }}
+                      size={14}
+                      style={{
+                        flexShrink: 0,
+                        marginTop: 3,
+                        color: 'var(--brand)',
+                      }}
                     />
                     <span>{rec.memo}</span>
                   </div>

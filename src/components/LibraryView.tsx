@@ -1,21 +1,14 @@
 import { useMemo, useState } from 'react';
 import {
-  BookMarked,
+  ArrowRight,
   Bookmark,
-  CheckCircle2,
-  Clock,
-  FileText,
+  RotateCcw,
   Search,
   Shuffle,
-  Sparkles,
-  Target,
-  TrendingUp,
-  ArrowRight,
-  RotateCcw,
+  Zap,
 } from 'lucide-react';
 import {
   ALL_GENRES,
-  CATEGORY_COUNTS,
   DIFFICULTY_COUNTS,
   getDailyFeaturedPassage,
 } from '../data';
@@ -34,6 +27,7 @@ interface LibraryViewProps {
   onSelectPassage: (passageId: number) => void;
   onToggleBookmark: (passageId: number) => void;
   onStartRandom: (difficulty?: Difficulty) => void;
+  onGoDrill: () => void;
 }
 
 type StatusFilter = 'all' | 'todo' | 'done' | 'bookmarked' | 'wrong';
@@ -46,6 +40,7 @@ export function LibraryView({
   onSelectPassage,
   onToggleBookmark,
   onStartRandom,
+  onGoDrill,
 }: LibraryViewProps) {
   const [difficulty, setDifficulty] = useState<'all' | Difficulty>('all');
   const [category, setCategory] = useState<'all' | Category>('all');
@@ -56,37 +51,25 @@ export function LibraryView({
 
   const dailyPassage = useMemo(() => getDailyFeaturedPassage(), []);
 
-  // Aggregate metrics
-  const metrics = useMemo(() => {
+  const summary = useMemo(() => {
     let completed = 0;
     let totalCorrect = 0;
     let totalAnswered = 0;
-    let totalChars = 0;
-    let perfectCount = 0;
-
     for (const p of passages) {
       const rec = userState.records[p.id];
       if (rec?.submitted) {
         completed++;
-        totalChars += getPassageCharCount(p);
-        let score = 0;
         p.questions.forEach((q, idx) => {
           if (rec.answers[idx] !== null) {
             totalAnswered++;
-            if (rec.answers[idx] === q.answerIndex) {
-              totalCorrect++;
-              score++;
-            }
+            if (rec.answers[idx] === q.answerIndex) totalCorrect++;
           }
         });
-        if (score === 3) perfectCount++;
       }
     }
-
     const accuracy =
       totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
-
-    return { completed, accuracy, totalChars, perfectCount };
+    return { completed, accuracy };
   }, [passages, userState.records]);
 
   const filtered = useMemo(() => {
@@ -103,7 +86,8 @@ export function LibraryView({
         isDone &&
         p.questions.some(
           (item, idx) =>
-            rec?.answers[idx] !== null && rec?.answers[idx] !== item.answerIndex,
+            rec?.answers[idx] !== null &&
+            rec?.answers[idx] !== item.answerIndex,
         );
 
       if (status === 'todo' && isDone) return false;
@@ -117,7 +101,6 @@ export function LibraryView({
           p.title,
           p.genre,
           p.topicTag,
-          p.authorNote,
           ...p.paragraphs,
           ...p.vocabulary.map((v) => v.term),
         ]
@@ -125,7 +108,6 @@ export function LibraryView({
           .toLowerCase();
         if (!haystack.includes(q)) return false;
       }
-
       return true;
     });
   }, [passages, difficulty, category, genre, status, query, userState]);
@@ -137,6 +119,13 @@ export function LibraryView({
     safePage * PAGE_SIZE,
   );
 
+  const hasFilters =
+    difficulty !== 'all' ||
+    category !== 'all' ||
+    genre !== 'all' ||
+    status !== 'all' ||
+    query.trim() !== '';
+
   const resetFilters = () => {
     setDifficulty('all');
     setCategory('all');
@@ -146,215 +135,102 @@ export function LibraryView({
     setPage(1);
   };
 
-  const hasActiveFilters =
-    difficulty !== 'all' ||
-    category !== 'all' ||
-    genre !== 'all' ||
-    status !== 'all' ||
-    query.trim() !== '';
-
   return (
     <div className="container">
-      {/* Hero + Today's Featured */}
-      <section className="hero-grid">
-        <div className="hero-card">
-          <div>
-            <div className="hero-eyebrow">
-              <Sparkles size={14} />
-              <span>창작 지문 100편 · 3단계 문해력 300문항</span>
-            </div>
-            <h1 className="hero-title">
-              짧은 스크롤을 넘어,
-              <br />
-              깊이 읽는 힘을 기르는 글Learn
-            </h1>
-            <p className="hero-desc">
-              초등 이하부터 중등, 고등~성인까지 난이도별로 설계된 문학 45편과
-              비문학 55편을 읽고 <strong>기초 · 핵심 · 심화</strong> 3단계
-              문제로 문해력을 훈련해 보세요.
-            </p>
-          </div>
-          <div className="hero-cta-row">
-            <button
-              type="button"
-              className="btn btn-hero-light"
-              onClick={() => onStartRandom(difficulty === 'all' ? undefined : difficulty)}
-            >
-              <Shuffle size={16} />
-              <span>
-                {difficulty === 'all'
-                  ? '안 푼 지문 바로 시작'
-                  : `${DIFFICULTY_META[difficulty].label} 랜덤 도전`}
-              </span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-hero-outline"
-              onClick={() => {
-                setDifficulty('elementary');
-                setPage(1);
-              }}
-            >
-              초등 이하 ({DIFFICULTY_COUNTS.elementary})
-            </button>
-            <button
-              type="button"
-              className="btn btn-hero-outline"
-              onClick={() => {
-                setDifficulty('middle');
-                setPage(1);
-              }}
-            >
-              중등 ({DIFFICULTY_COUNTS.middle})
-            </button>
-            <button
-              type="button"
-              className="btn btn-hero-outline"
-              onClick={() => {
-                setDifficulty('high_adult');
-                setPage(1);
-              }}
-            >
-              고등~성인 ({DIFFICULTY_COUNTS.high_adult})
-            </button>
-          </div>
+      {/* Calm Editorial Top Header */}
+      <section className="library-head">
+        <div>
+          <h1 className="library-title">깊이 읽는 문해력 라이브러리</h1>
+          <p className="library-sub">
+            문학·비문학 100편과 기초·핵심·심화 300문항 · 완료{' '}
+            {summary.completed}편
+            {summary.completed > 0 ? ` · 정답률 ${summary.accuracy}%` : ''}
+          </p>
         </div>
-
-        <div className="daily-card">
-          <div>
-            <div className="daily-label">
-              <BookMarked size={15} />
-              <span>오늘의 추천 지문</span>
-            </div>
-            <div className="card-badges">
-              <span
-                className={`badge ${
-                  DIFFICULTY_META[dailyPassage.difficulty].badgeClass
-                }`}
-              >
-                {DIFFICULTY_META[dailyPassage.difficulty].label}
-              </span>
-              <span
-                className={`badge ${
-                  dailyPassage.category === '문학' ? 'badge-lit' : 'badge-nonlit'
-                }`}
-              >
-                {dailyPassage.category}
-              </span>
-              <span className="badge badge-genre">{dailyPassage.genre}</span>
-            </div>
-            <h2 className="daily-title">{dailyPassage.title}</h2>
-            <p className="daily-excerpt">{dailyPassage.paragraphs[0]}</p>
-          </div>
-          <div className="daily-footer">
-            <span className="card-meta-item" style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-              <Clock size={14} /> 약 {dailyPassage.estimatedMinutes}분 · #{dailyPassage.topicTag}
-            </span>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => onSelectPassage(dailyPassage.id)}
-            >
-              <span>지금 읽기</span>
-              <ArrowRight size={15} />
-            </button>
-          </div>
+        <div className="library-actions">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() =>
+              onStartRandom(difficulty === 'all' ? undefined : difficulty)
+            }
+          >
+            <Shuffle size={14} />
+            <span>랜덤 지문</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={onGoDrill}
+          >
+            <Zap size={14} />
+            <span>문해력 드릴</span>
+          </button>
         </div>
       </section>
 
-      {/* Progress Strip */}
-      <section className="stats-strip" aria-label="학습 현황 요약">
-        <div className="stat-tile">
-          <div className="stat-icon" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}>
-            <CheckCircle2 size={21} />
-          </div>
-          <div>
-            <div className="stat-label">완료한 지문</div>
-            <div className="stat-value">
-              {metrics.completed}
-              <span className="stat-sub">/ {passages.length}편</span>
-            </div>
-          </div>
+      {/* Subtle 1-line Daily Featured Strip */}
+      <div
+        className="featured-strip"
+        role="button"
+        tabIndex={0}
+        onClick={() => onSelectPassage(dailyPassage.id)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelectPassage(dailyPassage.id);
+          }
+        }}
+      >
+        <div className="featured-strip-left">
+          <span className="tag tag-brand">오늘의 지문</span>
+          <span className="featured-strip-title">{dailyPassage.title}</span>
+          <span className="featured-strip-meta">
+            {DIFFICULTY_META[dailyPassage.difficulty].label} ·{' '}
+            {dailyPassage.genre} · 약 {dailyPassage.estimatedMinutes}분
+          </span>
         </div>
+        <ArrowRight size={16} color="var(--ink-muted)" />
+      </div>
 
-        <div className="stat-tile">
-          <div className="stat-icon" style={{ background: 'var(--indigo-soft)', color: 'var(--indigo)' }}>
-            <Target size={21} />
-          </div>
-          <div>
-            <div className="stat-label">누적 정답률</div>
-            <div className="stat-value">
-              {metrics.accuracy}%
-              <span className="stat-sub">만점 {metrics.perfectCount}편</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="stat-tile">
-          <div className="stat-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-            <FileText size={21} />
-          </div>
-          <div>
-            <div className="stat-label">누적 정독 글자</div>
-            <div className="stat-value">
-              {metrics.totalChars.toLocaleString()}
-              <span className="stat-sub">자</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="stat-tile">
-          <div className="stat-icon" style={{ background: 'var(--amber-soft)', color: 'var(--amber)' }}>
-            <TrendingUp size={21} />
-          </div>
-          <div>
-            <div className="stat-label">수록 콘텐츠</div>
-            <div className="stat-value">
-              {CATEGORY_COUNTS.문학 + CATEGORY_COUNTS.비문학}편
-              <span className="stat-sub">
-                문학 {CATEGORY_COUNTS.문학} · 비문학 {CATEGORY_COUNTS.비문학}
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Filters */}
-      <section className="filter-panel" aria-label="지문 필터 및 검색">
-        <div className="filter-top-row">
-          <div className="pill-group" role="group" aria-label="난이도 선택">
+      {/* Streamlined Filter Bar */}
+      <section className="filter-bar" aria-label="지문 탐색 필터">
+        <div className="filter-primary-row">
+          <div className="segmented" role="tablist" aria-label="난이도">
             <button
               type="button"
-              className={`filter-pill ${difficulty === 'all' ? 'active' : ''}`}
+              className={`seg-btn ${difficulty === 'all' ? 'active' : ''}`}
               onClick={() => {
                 setDifficulty('all');
                 setPage(1);
               }}
             >
-              전체 난이도 <span className="pill-count">{passages.length}</span>
+              전체 <span className="seg-count">{passages.length}</span>
             </button>
-            {(['elementary', 'middle', 'high_adult'] as Difficulty[]).map((d) => (
-              <button
-                key={d}
-                type="button"
-                className={`filter-pill ${difficulty === d ? 'active' : ''}`}
-                onClick={() => {
-                  setDifficulty(d);
-                  setPage(1);
-                }}
-              >
-                {DIFFICULTY_META[d].label}{' '}
-                <span className="pill-count">{DIFFICULTY_COUNTS[d]}</span>
-              </button>
-            ))}
+            {(['elementary', 'middle', 'high_adult'] as Difficulty[]).map(
+              (d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className={`seg-btn ${difficulty === d ? 'active' : ''}`}
+                  onClick={() => {
+                    setDifficulty(d);
+                    setPage(1);
+                  }}
+                >
+                  {DIFFICULTY_META[d].label}
+                  <span className="seg-count">{DIFFICULTY_COUNTS[d]}</span>
+                </button>
+              ),
+            )}
           </div>
 
           <div className="search-box">
-            <Search size={16} />
+            <Search size={15} />
             <input
               type="search"
               className="search-input"
-              placeholder="제목, 주제, 어휘, 본문 키워드 검색..."
+              placeholder="제목, 주제, 어휘 검색..."
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -364,33 +240,33 @@ export function LibraryView({
           </div>
         </div>
 
-        <div className="filter-bottom-row">
-          <div className="pill-group" role="group" aria-label="영역 선택">
+        <div className="filter-secondary-row">
+          <div className="text-toggle-group" role="group" aria-label="영역">
             {(['all', '문학', '비문학'] as const).map((cat) => (
               <button
                 key={cat}
                 type="button"
-                className={`filter-pill ${category === cat ? 'active' : ''}`}
+                className={`text-toggle ${category === cat ? 'active' : ''}`}
                 onClick={() => {
                   setCategory(cat);
                   setPage(1);
                 }}
               >
-                {cat === 'all' ? '문학·비문학 전체' : cat}
+                {cat === 'all' ? '전체 영역' : cat}
               </button>
             ))}
           </div>
 
           <select
-            className="filter-select"
-            aria-label="세부 장르 선택"
+            className="minimal-select"
+            aria-label="세부 분야"
             value={genre}
             onChange={(e) => {
               setGenre(e.target.value);
               setPage(1);
             }}
           >
-            <option value="all">세부 분야 전체 ({ALL_GENRES.length})</option>
+            <option value="all">분야 전체</option>
             {ALL_GENRES.map((g) => (
               <option key={g} value={g}>
                 {g}
@@ -399,47 +275,44 @@ export function LibraryView({
           </select>
 
           <select
-            className="filter-select"
-            aria-label="학습 상태 필터"
+            className="minimal-select"
+            aria-label="풀이 상태"
             value={status}
             onChange={(e) => {
               setStatus(e.target.value as StatusFilter);
               setPage(1);
             }}
           >
-            <option value="all">풀이 상태 전체</option>
-            <option value="todo">안 푼 지문만</option>
-            <option value="done">완료한 지문만</option>
-            <option value="bookmarked">북마크한 지문</option>
-            <option value="wrong">오답 있는 지문</option>
+            <option value="all">상태 전체</option>
+            <option value="todo">안 푼 지문</option>
+            <option value="done">완료한 지문</option>
+            <option value="bookmarked">북마크</option>
+            <option value="wrong">오답 있음</option>
           </select>
 
-          {hasActiveFilters && (
+          {hasFilters && (
             <button
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={resetFilters}
             >
-              <RotateCcw size={14} />
-              초기화
+              <RotateCcw size={13} />
+              <span>초기화</span>
             </button>
           )}
 
-          <div className="filter-result-meta">
-            검색 결과 <strong>{filtered.length}</strong>편
-          </div>
+          <span className="result-count">{filtered.length}편</span>
         </div>
       </section>
 
       {/* Passage Grid */}
       {visiblePassages.length === 0 ? (
         <div className="empty-state">
-          <Search size={36} strokeWidth={1.6} />
           <h3>조건에 맞는 지문이 없습니다</h3>
-          <p>필터나 검색어를 조정해 다른 주제의 지문을 탐색해 보세요.</p>
+          <p>검색어나 필터를 조정해 다른 지문을 찾아보세요.</p>
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-secondary btn-sm"
             onClick={resetFilters}
           >
             필터 초기화
@@ -468,28 +341,15 @@ export function LibraryView({
                     }
                   }}
                 >
-                  <div className="card-top">
-                    <div className="card-badges">
-                      <span
-                        className={`badge ${
-                          DIFFICULTY_META[p.difficulty].badgeClass
-                        }`}
-                      >
-                        {DIFFICULTY_META[p.difficulty].shortLabel}
-                      </span>
-                      <span
-                        className={`badge ${
-                          p.category === '문학' ? 'badge-lit' : 'badge-nonlit'
-                        }`}
-                      >
-                        {p.category}
-                      </span>
-                      <span className="badge badge-genre">{p.genre}</span>
-                    </div>
+                  <div className="card-meta-row">
+                    <span className="card-meta-text">
+                      {DIFFICULTY_META[p.difficulty].shortLabel} · {p.category} ·{' '}
+                      {p.genre}
+                    </span>
                     <button
                       type="button"
-                      className={`bookmark-icon-btn ${
-                        isBookmarked ? 'bookmarked' : ''
+                      className={`bookmark-btn-quiet ${
+                        isBookmarked ? 'active' : ''
                       }`}
                       aria-label={isBookmarked ? '북마크 해제' : '북마크 추가'}
                       onClick={(e) => {
@@ -498,52 +358,33 @@ export function LibraryView({
                       }}
                     >
                       <Bookmark
-                        size={17}
+                        size={15}
                         fill={isBookmarked ? 'currentColor' : 'none'}
                       />
                     </button>
                   </div>
 
-                  <div>
-                    <div className="card-code">
-                      {p.code} · #{p.topicTag}
-                    </div>
-                    <h3 className="card-title">{p.title}</h3>
-                  </div>
+                  <h2 className="card-title">{p.title}</h2>
 
                   <p className="card-excerpt">
                     {p.paragraphs[0].replace(/\n/g, ' ')}
                   </p>
 
                   <div className="card-footer">
-                    <div className="card-meta-left">
-                      <span className="card-meta-item">
-                        <Clock size={13} /> {p.estimatedMinutes}분
-                      </span>
-                      <span className="card-meta-item">{chars}자</span>
-                    </div>
-
+                    <span>
+                      약 {p.estimatedMinutes}분 · {chars}자
+                    </span>
                     <div
-                      className="tier-dots"
+                      className="dot-row"
                       title="기초 · 핵심 · 심화 풀이 상태"
                     >
                       {p.questions.map((q, idx) => {
                         const ans = rec?.answers[idx];
                         let cls = '';
                         if (isDone && ans !== null && ans !== undefined) {
-                          cls = ans === q.answerIndex ? 'correct' : 'wrong';
+                          cls = ans === q.answerIndex ? 'ok' : 'no';
                         }
-                        const label =
-                          q.level === '기초'
-                            ? '기'
-                            : q.level === '핵심'
-                              ? '핵'
-                              : '심';
-                        return (
-                          <span key={q.id} className={`tier-dot ${cls}`}>
-                            {label}
-                          </span>
-                        );
+                        return <span key={q.id} className={`status-dot ${cls}`} />;
                       })}
                     </div>
                   </div>
@@ -565,19 +406,21 @@ export function LibraryView({
               >
                 이전
               </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
-                <button
-                  key={num}
-                  type="button"
-                  className={`page-btn ${safePage === num ? 'active' : ''}`}
-                  onClick={() => {
-                    setPage(num);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                >
-                  {num}
-                </button>
-              ))}
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                (num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    className={`page-btn ${safePage === num ? 'active' : ''}`}
+                    onClick={() => {
+                      setPage(num);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  >
+                    {num}
+                  </button>
+                ),
+              )}
               <button
                 type="button"
                 className="page-btn"

@@ -1,16 +1,8 @@
-import {
-  BarChart3,
-  BookmarkCheck,
-  Flame,
-  Shuffle,
-  Library,
-} from 'lucide-react';
 import type { AppView } from '../types';
 
 interface HeaderProps {
   currentView: AppView;
   onNavigate: (view: AppView) => void;
-  onStartRandom: () => void;
   completedCount: number;
   totalCount: number;
   streak: number;
@@ -20,7 +12,6 @@ interface HeaderProps {
 export function Header({
   currentView,
   onNavigate,
-  onStartRandom,
   completedCount,
   totalCount,
   streak,
@@ -35,7 +26,7 @@ export function Header({
           onClick={() => onNavigate('library')}
         >
           <div className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <svg viewBox="0 0 28 28" width="20" height="20" fill="none">
               <path
                 d="M3.5 7.2C6.8 6.3 10.8 7 14 10V22.2C10.8 19.6 6.8 19 3.5 19.8V7.2Z"
                 fill="#ffffff"
@@ -46,7 +37,7 @@ export function Header({
               />
               <path
                 d="M14 10V22.2"
-                stroke="#255f47"
+                stroke="#1f5b43"
                 strokeWidth="1.5"
                 strokeLinecap="round"
               />
@@ -58,12 +49,9 @@ export function Header({
               />
             </svg>
           </div>
-          <div>
-            <div className="brand-name">
-              글<span>Learn</span>
-            </div>
-            <span className="brand-tagline">책맹 시대, 깊이 읽는 디지털 문해력</span>
-          </div>
+          <span className="brand-name">
+            글<span>Learn</span>
+          </span>
         </button>
 
         <nav className="header-nav" aria-label="주 메뉴">
@@ -76,44 +64,39 @@ export function Header({
             }`}
             onClick={() => onNavigate('library')}
           >
-            <Library size={16} />
-            <span>지문 라이브러리</span>
+            라이브러리
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${currentView === 'drill' ? 'active' : ''}`}
+            onClick={() => onNavigate('drill')}
+          >
+            드릴
           </button>
           <button
             type="button"
             className={`nav-tab ${currentView === 'analytics' ? 'active' : ''}`}
             onClick={() => onNavigate('analytics')}
           >
-            <BarChart3 size={16} />
-            <span>문해력 리포트</span>
+            리포트
           </button>
           <button
             type="button"
             className={`nav-tab ${currentView === 'review' ? 'active' : ''}`}
             onClick={() => onNavigate('review')}
           >
-            <BookmarkCheck size={16} />
-            <span>오답·북마크</span>
-            {wrongCount > 0 && <span className="nav-badge">{wrongCount}</span>}
+            복습함
+            {wrongCount > 0 && (
+              <span className="nav-dot-count">{wrongCount}</span>
+            )}
           </button>
         </nav>
 
-        <div className="header-actions">
-          <div className="streak-pill" title="완료 지문 및 연속 학습일">
-            <Flame size={15} color="#c86d3b" />
-            <span>
-              <strong>{completedCount}</strong>/{totalCount}
-              {streak > 0 ? ` · ${streak}일 연속` : ''}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={onStartRandom}
-          >
-            <Shuffle size={15} />
-            <span>랜덤 도전</span>
-          </button>
+        <div className="header-meta">
+          <span>
+            <strong>{completedCount}</strong> / {totalCount}
+          </span>
+          {streak > 0 && <span>· {streak}일 연속</span>}
         </div>
       </div>
     </header>

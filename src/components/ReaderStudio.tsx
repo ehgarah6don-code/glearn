@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  ArrowRight,
   Bookmark,
-  BookOpen,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
-  Highlighter,
   Lightbulb,
   Pause,
   Play,
   RotateCcw,
-  Sparkles,
+  Type,
   XCircle,
-  StickyNote,
 } from 'lucide-react';
 import {
   CHOICE_MARKERS,
@@ -76,38 +74,52 @@ export function ReaderStudio({
   const [revealedQuestions, setRevealedQuestions] = useState<boolean[]>(
     record?.submitted ? [true, true, true] : [false, false, false],
   );
+  const [activeQ, setActiveQ] = useState<number>(0);
   const [elapsed, setElapsed] = useState<number>(record?.readingSeconds ?? 0);
-  const [timerRunning, setTimerRunning] = useState<boolean>(
-    !record?.submitted,
-  );
+  const [timerRunning, setTimerRunning] = useState<boolean>(!record?.submitted);
   const [evidenceIdx, setEvidenceIdx] = useState<number | null>(null);
   const [memoDraft, setMemoDraft] = useState<string>(record?.memo ?? '');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<'vocab' | 'memo'>('vocab');
 
   const paraRefs = useRef<(HTMLParagraphElement | null)[]>([]);
-  const questionRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
 
-  // Reset local state when switching passages
   useEffect(() => {
     setAnswers(record?.answers ?? [null, null, null]);
     setSubmitted(Boolean(record?.submitted));
     setRevealedQuestions(
       record?.submitted ? [true, true, true] : [false, false, false],
     );
+    setActiveQ(0);
     setElapsed(record?.readingSeconds ?? 0);
     setTimerRunning(!record?.submitted);
     setEvidenceIdx(null);
     setMemoDraft(record?.memo ?? '');
+    setSettingsOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [passage.id]);
 
-  // Reading timer
   useEffect(() => {
     if (!timerRunning) return;
-    const id = window.setInterval(() => {
-      setElapsed((prev) => prev + 1);
-    }, 1000);
+    const id = window.setInterval(() => setElapsed((prev) => prev + 1), 1000);
     return () => window.clearInterval(id);
   }, [timerRunning]);
+
+  // Close settings popover on outside click
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const handleClick = (e: MouseEvent) => {
+      if (
+        popoverRef.current &&
+        !popoverRef.current.contains(e.target as Node)
+      ) {
+        setSettingsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [settingsOpen]);
 
   const highlightedParagraphs = record?.highlightedParagraphs ?? [];
   const charCount = getPassageCharCount(passage);
@@ -121,9 +133,9 @@ export function ReaderStudio({
     setAnswers(next);
 
     if (settings.instantFeedback) {
-      const nextRevealed = [...revealedQuestions];
-      nextRevealed[qIdx] = true;
-      setRevealedQuestions(nextRevealed);
+      const nextRev = [...revealedQuestions];
+      nextRev[qIdx] = true;
+      setRevealedQuestions(nextRev);
       if (next.every((a) => a !== null)) {
         setSubmitted(true);
         setTimerRunning(false);
@@ -143,6 +155,7 @@ export function ReaderStudio({
     setAnswers([null, null, null]);
     setSubmitted(false);
     setRevealedQuestions([false, false, false]);
+    setActiveQ(0);
     setEvidenceIdx(null);
     setElapsed(0);
     setTimerRunning(true);
@@ -162,13 +175,13 @@ export function ReaderStudio({
       Math.min(paraIndex, passage.paragraphs.length - 1),
     );
     setEvidenceIdx(safeIdx);
-    const el = paraRefs.current[safeIdx];
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    paraRefs.current[safeIdx]?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+    });
     window.setTimeout(() => {
       setEvidenceIdx((curr) => (curr === safeIdx ? null : curr));
-    }, 3200);
+    }, 3000);
   };
 
   const score = passage.questions.reduce(
@@ -176,209 +189,224 @@ export function ReaderStudio({
     0,
   );
   const allAnswered = answers.every((a) => a !== null);
-  const readingCpm =
-    elapsed >= 10 ? Math.round((charCount / elapsed) * 60) : null;
+  const currentQ = passage.questions[activeQ];
+  const selected = answers[activeQ];
+  const isRevealed = submitted || revealedQuestions[activeQ];
+  const isCorrect = selected === currentQ.answerIndex;
 
   return (
     <div className="container">
-      {/* Top Navigation & Timer */}
-      <div className="studio-topbar">
-        <div className="studio-topbar-left">
+      {/* Single Clean Studio Bar */}
+      <div className="studio-bar">
+        <div className="studio-bar-left">
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
+            className="btn btn-ghost btn-sm"
             onClick={onBack}
           >
             <ArrowLeft size={15} />
-            <span>목록으로</span>
+            <span>목록</span>
           </button>
-          <span
-            style={{
-              fontSize: '0.86rem',
-              fontWeight: 700,
-              color: 'var(--ink-muted)',
-            }}
-          >
-            {passage.code} / 100
-          </span>
+          <span className="studio-crumb">{passage.code}</span>
         </div>
 
-        <div className="studio-topbar-right">
-          <div className="timer-chip" title="집중 독서 타이머">
-            <Clock size={14} />
+        <div className="studio-bar-right">
+          <div className="timer-minimal">
+            <Clock size={13} />
             <span>{formatSeconds(elapsed)}</span>
             <button
               type="button"
               style={{
                 border: 'none',
                 background: 'transparent',
-                padding: 2,
+                padding: 0,
                 display: 'inline-flex',
                 color: 'var(--brand)',
               }}
-              aria-label={timerRunning ? '타이머 일시정지' : '타이머 재개'}
+              aria-label={timerRunning ? '타이머 정지' : '타이머 재개'}
               onClick={() => setTimerRunning((r) => !r)}
             >
-              {timerRunning ? <Pause size={14} /> : <Play size={14} />}
+              {timerRunning ? <Pause size={13} /> : <Play size={13} />}
             </button>
+          </div>
+
+          {/* Aa Settings Popover */}
+          <div className="popover-wrap" ref={popoverRef}>
+            <button
+              type="button"
+              className={`btn-icon ${settingsOpen ? 'active' : ''}`}
+              aria-label="보기 설정"
+              title="보기 설정 (배경·서체·크기)"
+              onClick={() => setSettingsOpen((o) => !o)}
+            >
+              <Type size={15} />
+            </button>
+
+            {settingsOpen && (
+              <div className="settings-popover" role="dialog" aria-label="읽기 보기 설정">
+                <div className="popover-row">
+                  <span className="popover-label">배경 테마</span>
+                  <div className="popover-options">
+                    {(
+                      [
+                        ['paper', '종이'],
+                        ['sepia', '미색'],
+                        ['dark', '야간'],
+                      ] as [ReaderTheme, string][]
+                    ).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        className={`pop-opt ${
+                          settings.theme === val ? 'active' : ''
+                        }`}
+                        onClick={() =>
+                          onUpdateSettings({ ...settings, theme: val })
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="popover-row">
+                  <span className="popover-label">서체</span>
+                  <div className="popover-options cols-2">
+                    {(
+                      [
+                        ['serif', '명조체'],
+                        ['sans', '고딕체'],
+                      ] as [ReaderFont, string][]
+                    ).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        className={`pop-opt ${
+                          settings.font === val ? 'active' : ''
+                        }`}
+                        onClick={() =>
+                          onUpdateSettings({ ...settings, font: val })
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="popover-row">
+                  <span className="popover-label">글자 크기</span>
+                  <div className="popover-options cols-4">
+                    {[15, 17, 19, 21].map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        className={`pop-opt ${
+                          settings.fontSize === sz ? 'active' : ''
+                        }`}
+                        onClick={() =>
+                          onUpdateSettings({ ...settings, fontSize: sz })
+                        }
+                      >
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="popover-row">
+                  <span className="popover-label">표시 옵션</span>
+                  <div className="popover-options cols-2">
+                    <button
+                      type="button"
+                      className={`pop-opt ${
+                        settings.showParagraphNumbers ? 'active' : ''
+                      }`}
+                      onClick={() =>
+                        onUpdateSettings({
+                          ...settings,
+                          showParagraphNumbers: !settings.showParagraphNumbers,
+                        })
+                      }
+                    >
+                      문단 번호
+                    </button>
+                    <button
+                      type="button"
+                      className={`pop-opt ${
+                        settings.instantFeedback ? 'active' : ''
+                      }`}
+                      onClick={() =>
+                        onUpdateSettings({
+                          ...settings,
+                          instantFeedback: !settings.instantFeedback,
+                        })
+                      }
+                    >
+                      즉시 채점
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           <button
             type="button"
-            className={`btn btn-sm ${
-              isBookmarked ? 'btn-accent' : 'btn-secondary'
-            }`}
+            className={`btn-icon ${isBookmarked ? 'active' : ''}`}
+            aria-label={isBookmarked ? '북마크 해제' : '북마크'}
+            title="북마크"
             onClick={onToggleBookmark}
           >
-            <Bookmark size={14} fill={isBookmarked ? 'currentColor' : 'none'} />
-            <span>{isBookmarked ? '북마크됨' : '북마크'}</span>
+            <Bookmark size={15} fill={isBookmarked ? 'currentColor' : 'none'} />
           </button>
 
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
+            className="btn-icon"
             disabled={!hasPrev}
+            aria-label="이전 지문"
+            title="이전 지문"
             onClick={onPrev}
           >
-            <ArrowLeft size={14} />
-            <span>이전 지문</span>
+            <ChevronLeft size={16} />
           </button>
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
+            className="btn-icon"
             disabled={!hasNext}
+            aria-label="다음 지문"
+            title="다음 지문"
             onClick={onNext}
           >
-            <span>다음 지문</span>
-            <ArrowRight size={14} />
+            <ChevronRight size={16} />
           </button>
         </div>
       </div>
 
-      {/* Reader Customization Bar */}
-      <div className="reader-toolbar" aria-label="독서 환경 설정">
-        <div className="toolbar-group">
-          <span className="toolbar-label">배경</span>
-          {(
-            [
-              ['paper', '종이'],
-              ['sepia', '미색'],
-              ['dark', '야간'],
-            ] as [ReaderTheme, string][]
-          ).map(([val, label]) => (
-            <button
-              key={val}
-              type="button"
-              className={`tool-chip ${settings.theme === val ? 'active' : ''}`}
-              onClick={() => onUpdateSettings({ ...settings, theme: val })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="toolbar-group">
-          <span className="toolbar-label">서체</span>
-          {(
-            [
-              ['serif', '명조'],
-              ['sans', '고딕'],
-            ] as [ReaderFont, string][]
-          ).map(([val, label]) => (
-            <button
-              key={val}
-              type="button"
-              className={`tool-chip ${settings.font === val ? 'active' : ''}`}
-              onClick={() => onUpdateSettings({ ...settings, font: val })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="toolbar-group">
-          <span className="toolbar-label">글자 크기</span>
-          {[15, 17, 19, 21].map((sz) => (
-            <button
-              key={sz}
-              type="button"
-              className={`tool-chip ${settings.fontSize === sz ? 'active' : ''}`}
-              onClick={() => onUpdateSettings({ ...settings, fontSize: sz })}
-            >
-              {sz === 15 ? '작게' : sz === 17 ? '보통' : sz === 19 ? '크게' : '아주 크게'}
-            </button>
-          ))}
-        </div>
-
-        <div className="toolbar-group">
-          <button
-            type="button"
-            className={`tool-chip ${
-              settings.showParagraphNumbers ? 'active' : ''
-            }`}
-            onClick={() =>
-              onUpdateSettings({
-                ...settings,
-                showParagraphNumbers: !settings.showParagraphNumbers,
-              })
-            }
-          >
-            문단 번호
-          </button>
-        </div>
-      </div>
-
-      {/* Main Split Studio */}
+      {/* Split Studio */}
       <div className="studio-grid">
-        {/* Left: Reading Canvas */}
+        {/* Left: Calm Book Canvas */}
         <article
           className={`reader-pane theme-${settings.theme} font-${settings.font}`}
         >
           <header className="passage-header">
-            <div className="card-badges">
-              <span
-                className={`badge ${
-                  DIFFICULTY_META[passage.difficulty].badgeClass
-                }`}
-              >
-                {DIFFICULTY_META[passage.difficulty].label}
-              </span>
-              <span
-                className={`badge ${
-                  passage.category === '문학' ? 'badge-lit' : 'badge-nonlit'
-                }`}
-              >
-                {passage.category}
-              </span>
-              <span className="badge badge-genre">{passage.genre}</span>
-              <span className="badge badge-genre">#{passage.topicTag}</span>
+            <div className="passage-kicker">
+              {DIFFICULTY_META[passage.difficulty].label} · {passage.category} ·{' '}
+              {passage.genre} · 약 {passage.estimatedMinutes}분 ({charCount}자)
             </div>
             <h1 className="passage-title">{passage.title}</h1>
-            <div className="passage-meta-line">
-              <span>권장 독서 시간 약 {passage.estimatedMinutes}분</span>
-              <span>·</span>
-              <span>공백 제외 {charCount}자</span>
-              <span>·</span>
-              <span>
-                {passage.isVerse
-                  ? `총 ${passage.paragraphs.length}연`
-                  : `총 ${passage.paragraphs.length}문단`}
-              </span>
-            </div>
+            <p className="passage-guide">{passage.authorNote}</p>
           </header>
-
-          <div className="author-note-box">
-            <strong>읽기 길잡이</strong>
-            {passage.authorNote}
-          </div>
 
           <div
             className="passage-body"
             style={{ fontSize: `${settings.fontSize}px` }}
           >
             {passage.paragraphs.map((para, idx) => {
-              const isHighlighted = highlightedParagraphs.includes(idx);
-              const isEvidence = evidenceIdx === idx;
+              const isHl = highlightedParagraphs.includes(idx);
+              const isEv = evidenceIdx === idx;
               return (
                 <p
                   key={idx}
@@ -387,11 +415,11 @@ export function ReaderStudio({
                   }}
                   className={`passage-para ${
                     passage.isVerse ? 'verse-stanza' : ''
-                  } ${isHighlighted ? 'user-highlighted' : ''} ${
-                    isEvidence ? 'evidence-pulse' : ''
+                  } ${isHl ? 'user-highlighted' : ''} ${
+                    isEv ? 'evidence-pulse' : ''
                   }`}
                   onClick={() => handleToggleHighlight(idx)}
-                  title="클릭하여 문단 형광펜 표시/해제"
+                  title="문단을 클릭해 형광펜 표시"
                 >
                   {settings.showParagraphNumbers && (
                     <span className="para-num">
@@ -404,298 +432,251 @@ export function ReaderStudio({
             })}
           </div>
 
-          <div className="highlight-hint">
-            <Highlighter size={14} />
-            <span>
-              중요한 문단을 클릭하면 형광펜으로 표시되어 자동 저장됩니다.
-            </span>
-          </div>
+          {/* Quiet Tabbed Bottom Drawer */}
+          <section className="reader-drawer">
+            <div className="drawer-tabs">
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button
+                  type="button"
+                  className={`drawer-tab-btn ${
+                    drawerTab === 'vocab' ? 'active' : ''
+                  }`}
+                  onClick={() => setDrawerTab('vocab')}
+                >
+                  핵심 어휘 ({passage.vocabulary.length})
+                </button>
+                <button
+                  type="button"
+                  className={`drawer-tab-btn ${
+                    drawerTab === 'memo' ? 'active' : ''
+                  }`}
+                  onClick={() => setDrawerTab('memo')}
+                >
+                  한 줄 메모
+                </button>
+              </div>
+              <span
+                style={{ fontSize: '0.74rem', color: 'var(--reader-muted)' }}
+              >
+                문단 클릭 시 형광펜 저장
+              </span>
+            </div>
 
-          {/* Vocabulary Section */}
-          {passage.vocabulary.length > 0 && (
-            <section className="vocab-section">
-              <h2 className="vocab-heading">
-                <BookOpen size={16} />
-                <span>핵심 어휘 사전</span>
-              </h2>
-              <div className="vocab-grid">
+            {drawerTab === 'vocab' ? (
+              <div className="vocab-list">
                 {passage.vocabulary.map((v) => (
-                  <div key={v.term} className="vocab-card">
+                  <div key={v.term} className="vocab-row">
                     <span className="vocab-term">{v.term}</span>
                     <span>{v.meaning}</span>
                   </div>
                 ))}
               </div>
-            </section>
-          )}
-
-          {/* Personal Reading Memo */}
-          <section className="memo-section">
-            <h2 className="vocab-heading">
-              <StickyNote size={16} />
-              <span>나의 한 줄 생각 메모</span>
-            </h2>
-            <textarea
-              className="memo-textarea"
-              placeholder="지문을 읽고 떠오른 생각이나 핵심 요약을 자유롭게 남겨 보세요. (자동 저장)"
-              value={memoDraft}
-              onChange={(e) => {
-                setMemoDraft(e.target.value);
-                onSaveMemo(e.target.value);
-              }}
-            />
+            ) : (
+              <textarea
+                className="memo-textarea"
+                placeholder="읽으며 떠오른 생각이나 핵심 요약을 남겨 보세요. (자동 저장)"
+                value={memoDraft}
+                onChange={(e) => {
+                  setMemoDraft(e.target.value);
+                  onSaveMemo(e.target.value);
+                }}
+              />
+            )}
           </section>
         </article>
 
-        {/* Right: 3-Tier Quiz Pane */}
+        {/* Right: Focused Step-by-Step Quiz Card */}
         <aside className="quiz-pane" aria-label="문해력 문제 풀이">
-          <div className="quiz-header-card">
-            <div className="quiz-mode-row">
-              <h2 className="quiz-title">
-                <Sparkles size={17} color="var(--brand)" />
-                <span>3단계 문해력 문제</span>
-              </h2>
+          {submitted && (
+            <div className="score-summary-card">
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>
+                  {score} / 3 정답{' '}
+                  <span style={{ color: 'var(--brand)', fontWeight: 700 }}>
+                    {score === 3
+                      ? '· 완벽 이해'
+                      : score === 2
+                        ? '· 우수'
+                        : '· 복습 추천'}
+                  </span>
+                </div>
+                <div
+                  style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}
+                >
+                  풀이 시간 {formatSeconds(elapsed)}
+                </div>
+              </div>
               <button
                 type="button"
-                className={`tool-chip ${
-                  settings.instantFeedback ? 'active' : ''
-                }`}
-                onClick={() =>
-                  onUpdateSettings({
-                    ...settings,
-                    instantFeedback: !settings.instantFeedback,
-                  })
-                }
-                title="선택 즉시 정답과 해설을 확인할지 설정합니다"
+                className="btn btn-secondary btn-sm"
+                onClick={handleRetry}
               >
-                {settings.instantFeedback ? '즉시 채점 ON' : '한 번에 채점'}
+                <RotateCcw size={13} />
+                <span>다시 풀기</span>
               </button>
             </div>
+          )}
 
-            <div className="step-pills">
+          <div className="quiz-card">
+            <div className="quiz-step-bar" role="tablist">
               {passage.questions.map((q, idx) => {
-                const isRev = submitted || revealedQuestions[idx];
-                const isAns = answers[idx] !== null;
-                let cls = '';
-                if (isRev && isAns) {
-                  cls = answers[idx] === q.answerIndex ? 'correct' : 'wrong';
-                } else if (isAns) {
-                  cls = 'answered';
+                const rev = submitted || revealedQuestions[idx];
+                const ans = answers[idx];
+                let stateCls = '';
+                if (rev && ans !== null) {
+                  stateCls = ans === q.answerIndex ? 'correct' : 'wrong';
+                } else if (ans !== null) {
+                  stateCls = 'answered';
                 }
                 return (
                   <button
                     key={q.id}
                     type="button"
-                    className={`step-pill ${cls}`}
-                    onClick={() =>
-                      questionRefs.current[idx]?.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'nearest',
-                      })
-                    }
+                    role="tab"
+                    aria-selected={activeQ === idx}
+                    className={`quiz-step-btn ${
+                      activeQ === idx ? 'current' : ''
+                    } ${stateCls}`}
+                    onClick={() => setActiveQ(idx)}
                   >
-                    {idx + 1}. {q.level}
-                    <div
-                      style={{
-                        fontSize: '0.68rem',
-                        fontWeight: 500,
-                        opacity: 0.85,
-                      }}
-                    >
-                      {LEVEL_META[q.level].subtitle}
-                    </div>
+                    <span>
+                      {idx + 1}. {q.level}
+                    </span>
                   </button>
                 );
               })}
             </div>
-          </div>
 
-          {submitted && (
-            <div className={`score-banner ${score < 3 ? 'partial' : ''}`}>
-              <div>
-                <div className="score-big">
-                  {score} / 3 정답{' '}
-                  {score === 3
-                    ? '— 완벽한 독해!'
-                    : score === 2
-                      ? '— 아주 잘 읽었어요!'
-                      : '— 해설과 근거 문단을 확인해 보세요'}
-                </div>
-                <div className="score-sub">
-                  소요 시간 {formatSeconds(elapsed)}
-                  {readingCpm ? ` · 정독 속도 약 분당 ${readingCpm}자` : ''}
-                </div>
-              </div>
-              <button
-                type="button"
-                className="btn btn-hero-light btn-sm"
-                onClick={handleRetry}
-              >
-                <RotateCcw size={14} />
-                다시 풀기
-              </button>
+            <div className="question-meta">
+              <span>
+                {activeQ + 1}단계 · {currentQ.level} (
+                {LEVEL_META[currentQ.level].subtitle})
+              </span>
+              <span>
+                {answers.filter((a) => a !== null).length} / 3 선택됨
+              </span>
             </div>
-          )}
 
-          {passage.questions.map((q, qIdx) => {
-            const selected = answers[qIdx];
-            const isRevealed = submitted || revealedQuestions[qIdx];
-            const isCorrect = selected === q.answerIndex;
+            <p className="question-prompt">{currentQ.prompt}</p>
 
-            return (
-              <div
-                key={q.id}
-                ref={(el) => {
-                  questionRefs.current[qIdx] = el;
-                }}
-                className={`question-card ${
-                  isRevealed
-                    ? isCorrect
-                      ? 'graded-correct'
-                      : 'graded-wrong'
-                    : ''
-                }`}
-              >
-                <div className="question-top">
-                  <span className={`badge ${LEVEL_META[q.level].badgeClass}`}>
-                    {qIdx + 1}단계 · {q.level} ({LEVEL_META[q.level].subtitle})
-                  </span>
-                  <span
-                    style={{
-                      fontSize: '0.74rem',
-                      color: 'var(--ink-muted)',
-                      fontWeight: 600,
-                    }}
-                  >
-                    {q.id}
-                  </span>
+            {currentQ.contextBox && (
+              <div className="context-box">
+                <div className="context-box-label">보기</div>
+                <div style={{ whiteSpace: 'pre-line' }}>
+                  {formatContextBox(currentQ.contextBox)}
                 </div>
-
-                <p className="question-prompt">{q.prompt}</p>
-
-                {q.contextBox && (
-                  <div className="context-box">
-                    <div className="context-box-label">보기</div>
-                    <div style={{ whiteSpace: 'pre-line' }}>
-                      {formatContextBox(q.contextBox)}
-                    </div>
-                  </div>
-                )}
-
-                <div className="choices-list">
-                  {q.choices.map((choice, cIdx) => {
-                    const isSelected = selected === cIdx;
-                    let cls = '';
-                    if (isRevealed) {
-                      if (cIdx === q.answerIndex) {
-                        cls = 'is-correct';
-                      } else if (isSelected && cIdx !== q.answerIndex) {
-                        cls = 'is-wrong';
-                      }
-                    } else if (isSelected) {
-                      cls = 'selected';
-                    }
-
-                    return (
-                      <button
-                        key={cIdx}
-                        type="button"
-                        disabled={isRevealed}
-                        className={`choice-btn ${cls}`}
-                        onClick={() => handleSelectChoice(qIdx, cIdx)}
-                      >
-                        <span className="choice-marker">
-                          {CHOICE_MARKERS[cIdx]}
-                        </span>
-                        <span>{choice}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {isRevealed && (
-                  <div className="explanation-box">
-                    <div className="explanation-header">
-                      <span
-                        className={`explanation-status ${
-                          isCorrect ? 'ok' : 'no'
-                        }`}
-                      >
-                        {isCorrect ? (
-                          <>
-                            <CheckCircle2 size={15} /> 정답입니다! (
-                            {CHOICE_MARKERS[q.answerIndex]})
-                          </>
-                        ) : (
-                          <>
-                            <XCircle size={15} /> 오답 · 정답은{' '}
-                            {CHOICE_MARKERS[q.answerIndex]}
-                          </>
-                        )}
-                      </span>
-                      <button
-                        type="button"
-                        className="evidence-btn"
-                        onClick={() =>
-                          handleJumpToEvidence(q.evidenceParagraph)
-                        }
-                      >
-                        <Lightbulb size={13} />
-                        <span>
-                          근거 {passage.isVerse ? '연' : '문단'} [
-                          {q.evidenceParagraph + 1}] 보기
-                        </span>
-                      </button>
-                    </div>
-                    <div>{q.explanation}</div>
-                  </div>
-                )}
               </div>
-            );
-          })}
+            )}
 
-          <div className="quiz-submit-bar">
-            {!submitted ? (
-              <button
-                type="button"
-                className="btn btn-primary"
-                style={{ flex: 1 }}
-                disabled={!allAnswered}
-                onClick={handleSubmitAll}
-              >
-                <CheckCircle2 size={17} />
-                <span>
-                  {allAnswered
-                    ? '3문제 모두 채점하기'
-                    : `남은 문제 ${
-                        answers.filter((a) => a === null).length
-                      }개를 선택하세요`}
-                </span>
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ flex: 1 }}
-                  onClick={handleRetry}
-                >
-                  <RotateCcw size={16} />
-                  <span>다시 풀기</span>
-                </button>
-                {hasNext && (
+            <div className="choices-list">
+              {currentQ.choices.map((choice, cIdx) => {
+                const isSelected = selected === cIdx;
+                let cls = '';
+                if (isRevealed) {
+                  if (cIdx === currentQ.answerIndex) {
+                    cls = 'is-correct';
+                  } else if (isSelected && cIdx !== currentQ.answerIndex) {
+                    cls = 'is-wrong';
+                  }
+                } else if (isSelected) {
+                  cls = 'selected';
+                }
+
+                return (
+                  <button
+                    key={cIdx}
+                    type="button"
+                    disabled={isRevealed}
+                    className={`choice-btn ${cls}`}
+                    onClick={() => handleSelectChoice(activeQ, cIdx)}
+                  >
+                    <span className="choice-marker">
+                      {CHOICE_MARKERS[cIdx]}
+                    </span>
+                    <span>{choice}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {isRevealed && (
+              <div className="explanation-box">
+                <div className="explanation-header">
+                  <span
+                    className={`explanation-status ${isCorrect ? 'ok' : 'no'}`}
+                  >
+                    {isCorrect ? (
+                      <>
+                        <CheckCircle2 size={14} /> 정답입니다 (
+                        {CHOICE_MARKERS[currentQ.answerIndex]})
+                      </>
+                    ) : (
+                      <>
+                        <XCircle size={14} /> 오답 · 정답{' '}
+                        {CHOICE_MARKERS[currentQ.answerIndex]}
+                      </>
+                    )}
+                  </span>
                   <button
                     type="button"
-                    className="btn btn-primary"
-                    style={{ flex: 1 }}
-                    onClick={onNext}
+                    className="evidence-btn"
+                    onClick={() =>
+                      handleJumpToEvidence(currentQ.evidenceParagraph)
+                    }
                   >
-                    <span>다음 지문 읽기</span>
-                    <ArrowRight size={16} />
+                    <Lightbulb size={12} />
+                    <span>
+                      근거 {passage.isVerse ? '연' : '문단'} [
+                      {currentQ.evidenceParagraph + 1}]
+                    </span>
                   </button>
-                )}
-              </>
+                </div>
+                <div>{currentQ.explanation}</div>
+              </div>
             )}
+
+            <div className="quiz-footer-row">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={activeQ === 0}
+                onClick={() => setActiveQ((q) => Math.max(0, q - 1))}
+              >
+                <ChevronLeft size={15} />
+                <span>이전 문항</span>
+              </button>
+
+              {activeQ < 2 ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setActiveQ((q) => Math.min(2, q + 1))}
+                >
+                  <span>다음 문항</span>
+                  <ChevronRight size={15} />
+                </button>
+              ) : !submitted ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={!allAnswered}
+                  onClick={handleSubmitAll}
+                >
+                  <span>
+                    {allAnswered ? '채점하기' : '3문항 모두 선택하세요'}
+                  </span>
+                </button>
+              ) : hasNext ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={onNext}
+                >
+                  <span>다음 지문</span>
+                  <ChevronRight size={15} />
+                </button>
+              ) : null}
+            </div>
           </div>
         </aside>
       </div>

@@ -2,6 +2,14 @@ export type Difficulty = 'elementary' | 'middle' | 'high_adult';
 export type Category = '문학' | '비문학';
 export type QuestionLevel = '기초' | '핵심' | '심화';
 
+export type DrillSkill =
+  | '어휘·문맥'
+  | '접속·연결'
+  | '핵심·요약'
+  | '논리·추론';
+
+export type DrillMode = 'short' | 'vocab' | 'passage';
+
 export interface VocabularyItem {
   term: string;
   meaning: string;
@@ -34,12 +42,35 @@ export interface Passage {
   questions: [Question, Question, Question];
 }
 
+export interface DrillItem {
+  id: string;
+  difficulty: Difficulty;
+  skill: DrillSkill;
+  prompt: string;
+  snippet: string;
+  choices: [string, string, string, string];
+  answerIndex: 0 | 1 | 2 | 3;
+  explanation: string;
+}
+
+export interface DrillSessionRecord {
+  id: string;
+  mode: DrillMode;
+  difficulty: 'all' | Difficulty;
+  label: string;
+  total: number;
+  correct: number;
+  maxCombo: number;
+  seconds: number;
+  completedAt: string;
+}
+
 export interface PassageRecord {
   passageId: number;
-  answers: (number | null)[]; // length 3
+  answers: (number | null)[];
   submitted: boolean;
-  bestScore: number; // 0..3
-  lastScore: number; // 0..3
+  bestScore: number;
+  lastScore: number;
   attempts: number;
   readingSeconds: number;
   completedAt?: string;
@@ -50,7 +81,8 @@ export interface PassageRecord {
 export interface UserState {
   records: Record<number, PassageRecord>;
   bookmarks: number[];
-  studyDates: string[]; // YYYY-MM-DD strings for streak tracking
+  studyDates: string[];
+  drillHistory?: DrillSessionRecord[];
 }
 
 export type ReaderTheme = 'paper' | 'sepia' | 'dark';
@@ -64,7 +96,7 @@ export interface ReaderSettings {
   instantFeedback: boolean;
 }
 
-export type AppView = 'library' | 'reader' | 'analytics' | 'review';
+export type AppView = 'library' | 'reader' | 'drill' | 'analytics' | 'review';
 
 export const DIFFICULTY_META: Record<
   Difficulty,
@@ -100,16 +132,23 @@ export const LEVEL_META: Record<
     order: 1,
   },
   핵심: {
-    subtitle: '추론·구조 독해',
+    subtitle: '추론·구조',
     badgeClass: 'level-core',
     order: 2,
   },
   심화: {
-    subtitle: '비판·적용 독해',
+    subtitle: '비판·적용',
     badgeClass: 'level-advanced',
     order: 3,
   },
 };
+
+export const DRILL_SKILLS: DrillSkill[] = [
+  '어휘·문맥',
+  '접속·연결',
+  '핵심·요약',
+  '논리·추론',
+];
 
 export const CHOICE_MARKERS = ['①', '②', '③', '④'] as const;
 

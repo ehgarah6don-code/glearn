@@ -4,6 +4,7 @@ import { useLocalStorage } from './hooks/useLocalStorage';
 import { Header } from './components/Header';
 import { LibraryView } from './components/LibraryView';
 import { ReaderStudio } from './components/ReaderStudio';
+import { DrillView } from './components/DrillView';
 import { AnalyticsView } from './components/AnalyticsView';
 import { ReviewView } from './components/ReviewView';
 import {
@@ -11,6 +12,7 @@ import {
   getTodayKey,
   type AppView,
   type Difficulty,
+  type DrillSessionRecord,
   type ReaderSettings,
   type UserState,
 } from './types';
@@ -19,6 +21,7 @@ const INITIAL_USER_STATE: UserState = {
   records: {},
   bookmarks: [],
   studyDates: [],
+  drillHistory: [],
 };
 
 const INITIAL_READER_SETTINGS: ReaderSettings = {
@@ -42,8 +45,7 @@ export function App() {
   );
 
   const completedCount = useMemo(
-    () =>
-      Object.values(userState.records).filter((r) => r.submitted).length,
+    () => Object.values(userState.records).filter((r) => r.submitted).length,
     [userState.records],
   );
 
@@ -79,9 +81,7 @@ export function App() {
     const unsolved = pool.filter((p) => !userState.records[p.id]?.submitted);
     const candidates = unsolved.length > 0 ? unsolved : pool;
     const pick = candidates[Math.floor(Math.random() * candidates.length)];
-    if (pick) {
-      handleOpenPassage(pick.id);
-    }
+    if (pick) handleOpenPassage(pick.id);
   };
 
   const handleToggleBookmark = (passageId: number) => {
@@ -136,6 +136,17 @@ export function App() {
         },
       };
     });
+  };
+
+  const handleCompleteDrill = (record: DrillSessionRecord) => {
+    const today = getTodayKey();
+    setUserState((prev) => ({
+      ...prev,
+      studyDates: prev.studyDates.includes(today)
+        ? prev.studyDates
+        : [...prev.studyDates, today],
+      drillHistory: [record, ...(prev.drillHistory ?? [])].slice(0, 30),
+    }));
   };
 
   const handleSaveHighlight = (passageId: number, paragraphs: number[]) => {
@@ -194,7 +205,6 @@ export function App() {
       <Header
         currentView={view}
         onNavigate={setView}
-        onStartRandom={() => handleStartRandom()}
         completedCount={completedCount}
         totalCount={PASSAGES.length}
         streak={streak}
@@ -209,6 +219,7 @@ export function App() {
             onSelectPassage={handleOpenPassage}
             onToggleBookmark={handleToggleBookmark}
             onStartRandom={handleStartRandom}
+            onGoDrill={() => setView('drill')}
           />
         )}
 
@@ -243,6 +254,15 @@ export function App() {
           />
         )}
 
+        {view === 'drill' && (
+          <DrillView
+            passages={PASSAGES}
+            drillHistory={userState.drillHistory ?? []}
+            onCompleteDrill={handleCompleteDrill}
+            onOpenPassage={handleOpenPassage}
+          />
+        )}
+
         {view === 'analytics' && (
           <AnalyticsView
             passages={PASSAGES}
@@ -264,14 +284,10 @@ export function App() {
 
       <footer className="site-footer">
         <div className="container footer-inner">
-          <div>
-            <strong>글Learn</strong> — 책맹 시대를 건너는 디지털 문해력 훈련
-            플랫폼
-          </div>
-          <div>
-            창작 지문 100편 (초등 이하 33 · 중등 33 · 고등~성인 34) · 3단계
-            문해력 300문항
-          </div>
+          <span>
+            <strong>글Learn</strong> · 디지털 문해력 훈련
+          </span>
+          <span>100편 지문 · 300 문항 · 60 단문 드릴</span>
         </div>
       </footer>
     </div>
